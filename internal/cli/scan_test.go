@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -98,6 +99,63 @@ func TestScanReport(t *testing.T) {
 	}
 	if st := gitIn(t, dir, "status", "--porcelain"); st != "" {
 		t.Errorf("working tree changed: %s", st)
+	}
+}
+
+func TestScanShowsRulesAndWhatEachSelected(t *testing.T) {
+	dir := scanRepo(t)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, filepath.Dir(cfg), "config.toml", "default_templates = ['envs']\n[templates]\nenvs = ['\\.env$']\n")
+
+	out, err := execute(t, map[string]string{"XDG_CONFIG_HOME": t.TempDir()}, "scan", "-C", dir, "--config", cfg,
+		"--include", "keep.txt", "--include", ".planning/**", "--exclude", "copy.txt")
+	if err != nil {
+		t.Fatalf("scan: %v\n%s", err, out)
+	}
+	lines := strings.Split(out, "\n")
+	for _, want := range [][]string{
+		{"1 path", `template envs \.env$`},
+		{"1 path", "include keep.txt"},
+		{"0 paths", "include .planning/**"},
+		{"exclude copy.txt"},
+		{"sub dir/é.env", "[template envs]"},
+		{"keep.txt", "[include keep.txt]"},
+	} {
+		if !slices.ContainsFunc(lines, func(l string) bool {
+			for _, w := range want {
+				if !strings.Contains(l, w) {
+					return false
+				}
+			}
+			return true
+		}) {
+			t.Errorf("no line contains all of %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestScanCollapsesToolRefNamespaces(t *testing.T) {
+	r := purgeFixture(t)
+	res := r.Run("scan", "--include", "**/.env")
+	if res.Err != nil {
+		t.Fatalf("scan: %v\n%s", res.Err, res.Stderr)
+	}
+	if !strings.Contains(res.Stdout, "refs/t3/* (2 refs)") || strings.Contains(res.Stdout, "refs/t3/checkpoints") {
+		t.Errorf("checkpoint refs not collapsed into one line:\n%s", res.Stdout)
+	}
+	if !strings.Contains(res.Stdout, "refs/heads/main") || !strings.Contains(res.Stdout, "refs/heads/feature") {
+		t.Errorf("branches must stay listed by name:\n%s", res.Stdout)
+	}
+}
+
+func TestScanDoesNotWarnAboutSharedEmptyContent(t *testing.T) {
+	dir := scanRepo(t)
+	writeFile(t, dir, "dist/.gitkeep", "")
+	writeFile(t, dir, "site/.gitkeep", "")
+	commitAll(t, dir, "placeholders")
+	out, err := execute(t, map[string]string{"XDG_CONFIG_HOME": t.TempDir()}, "scan", "-C", dir, "--include", "dist/**")
+	if err != nil || !strings.Contains(out, "dist/.gitkeep") || strings.Contains(out, "also exists at") {
+		t.Errorf("err %v, out:\n%s", err, out)
 	}
 }
 

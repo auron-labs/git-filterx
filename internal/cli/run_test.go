@@ -18,7 +18,8 @@ func purgeSelected(p string) bool { return path.Base(p) == ".env" || strings.Has
 // purgeFixture covers pruned commits, an originally empty commit, an
 // annotated tag and a branch on pruned commits, a remote-tracking ref, a
 // branch with no surviving history, a merge whose first parent disappears,
-// and untracked, ignored and untracked-but-selected working files.
+// checkpoint refs outside branches holding selected files no branch has, and
+// untracked, ignored and untracked-but-selected working files.
 func purgeFixture(t *testing.T) *testkit.Repo {
 	t.Helper()
 	r := testkit.New(t)
@@ -40,6 +41,12 @@ func purgeFixture(t *testing.T) *testkit.Repo {
 	r.Write("b.txt", "b\n")
 	r.Write("sub/.env", "X=1\n")
 	r.Commit("add b")
+	r.Write("draft.txt", "d\n")
+	r.Write("scratch/.env", "CHECKPOINT=1\n")
+	r.Commit("checkpoint")
+	r.Git("update-ref", "refs/t3/checkpoints/a/ordinal/0", "HEAD~1")
+	r.Git("update-ref", "refs/t3/checkpoints/a/ordinal/1", "HEAD")
+	r.Git("reset", "-q", "--hard", "HEAD~1")
 
 	r.Git("checkout", "-q", "--orphan", "onlysecret")
 	r.Git("rm", "-rfq", ".")

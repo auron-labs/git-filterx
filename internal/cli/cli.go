@@ -195,11 +195,17 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 	if len(f.templates) > 0 {
 		names = f.templates
 	}
-	regexes, err := cfg.TemplateRegexes(names)
-	if err != nil {
-		return nil, misuse(err)
+	var rules []selection.Rule
+	for _, name := range names {
+		canonical, regexes, err := cfg.TemplateRegexes(name)
+		if err != nil {
+			return nil, misuse(err)
+		}
+		for _, expr := range regexes {
+			rules = append(rules, selection.Rule{Template: canonical, Pattern: expr})
+		}
 	}
-	sel, err := selection.New(regexes, f.includes, f.excludes)
+	sel, err := selection.New(rules, f.includes, f.excludes)
 	if err != nil {
 		return nil, misuse(err)
 	}
@@ -235,7 +241,7 @@ func (a *app) scanCmd() *cobra.Command {
 			if err != nil {
 				return failure(fmt.Errorf("analysing history: %w", err))
 			}
-			writeScanReport(a.env.Stdout, report)
+			writeScanReport(a.env.Stdout, sel, report)
 			conds, err := preflight.Check(cmd.Context(), g, preflight.Options{BackupDir: cfg.BackupDir})
 			if err != nil {
 				return failure(err)

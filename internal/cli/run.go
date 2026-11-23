@@ -29,12 +29,12 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 	if err != nil {
 		return failure(fmt.Errorf("analysing history: %w", err))
 	}
-	writeScanReport(out, report)
+	writeScanReport(out, sel, report)
 	if len(report.Paths) == 0 {
 		return nil
 	}
 
-	_, _ = fmt.Fprintln(out, "\nThis rewrites every branch, tag and remote-tracking ref, so commit hashes change.")
+	_, _ = fmt.Fprintln(out, "\nThe refs listed above are rewritten, so their commit hashes change.")
 	_, _ = fmt.Fprintln(out, "All reflogs are discarded and unreachable objects are deleted.")
 	action := fmt.Sprintf("This rewrites the history of %s in place, after taking a backup.", g.Dir)
 	if err := a.confirm(cmd, yes, action, filepath.Base(g.Dir)); err != nil {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -137,6 +138,19 @@ func Check(ctx context.Context, g *git.Git, opts Options) ([]Condition, error) {
 	}
 	out = append(out, refs...)
 
+	// The backup is verified with the same check, so a repository git
+	// already considers broken (stray files under refs/ left by sync tools,
+	// missing objects) would otherwise fail there with a misleading message.
+	if report, err := g.Run(ctx, "fsck", "--connectivity-only", "--no-dangling"); err != nil {
+		var ge *git.Error
+		var exitErr *exec.ExitError
+		if !errors.As(err, &ge) || !errors.As(err, &exitErr) {
+			return nil, fmt.Errorf("preflight: %w", err)
+		}
+		out = append(out, Condition{Message: "the repository fails git's integrity check; repair it, then confirm with `git fsck --connectivity-only`:" +
+			fsckFindings(ge.Message, report)})
+	}
+
 	if opts.BackupDir != "" {
 		inside, err := insideRepo(g.Dir, opts.BackupDir)
 		if err != nil {
@@ -163,7 +177,8 @@ func checkRefs(ctx context.Context, g *git.Git) ([]Condition, error) {
 	if err != nil {
 		return nil, fmt.Errorf("preflight: %w", err)
 	}
-	var foreign, bad []string
+	var stash bool
+	var unsupported, bad []string
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		if line == "" {
 			continue
@@ -173,8 +188,17 @@ func checkRefs(ctx context.Context, g *git.Git) ([]Condition, error) {
 			return nil, fmt.Errorf("unexpected for-each-ref output %q", line)
 		}
 		name, typ, peeled := f[0], f[1], f[2]
-		if !strings.HasPrefix(name, "refs/heads/") && !strings.HasPrefix(name, "refs/tags/") && !strings.HasPrefix(name, "refs/remotes/") {
-			foreign = append(foreign, name)
+		// Every other ref, including tool refs such as editor checkpoints, is
+		// rewritten like a branch. These are refused because rewriting them
+		// is lossy: stash entries live in the reflog that finalising
+		// discards, and notes and replace refs are keyed by the commit and
+		// object ids that change.
+		switch {
+		case name == "refs/stash":
+			stash = true
+			continue
+		case strings.HasPrefix(name, "refs/notes/"), strings.HasPrefix(name, "refs/replace/"):
+			unsupported = append(unsupported, name)
 			continue
 		}
 		if typ != "commit" && (typ != "tag" || peeled != "commit") {
@@ -182,10 +206,13 @@ func checkRefs(ctx context.Context, g *git.Git) ([]Condition, error) {
 		}
 	}
 	var out []Condition
-	if len(foreign) > 0 {
+	if stash {
+		out = append(out, Condition{Message: "stashed changes exist and would be lost when reflogs are discarded; apply or drop them (`git stash list`)"})
+	}
+	if len(unsupported) > 0 {
 		out = append(out, Condition{
-			Message: "refs exist outside branches, tags and remote-tracking branches; delete them with `git update-ref -d <ref>`",
-			Refs:    foreign,
+			Message: "notes or replace refs exist, which cannot be rewritten; delete them with `git update-ref -d <ref>`",
+			Refs:    unsupported,
 		})
 	}
 	if len(bad) > 0 {
@@ -195,6 +222,23 @@ func checkRefs(ctx context.Context, g *git.Git) ([]Condition, error) {
 		})
 	}
 	return out, nil
+}
+
+// fsckFindings formats git fsck's errors (stderr) and findings (stdout) as
+// indented lines beneath a condition, capped so a badly damaged repository
+// does not flood the output.
+func fsckFindings(stderr string, stdout []byte) string {
+	var lines []string
+	for _, l := range strings.Split(stderr+"\n"+string(stdout), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	const limit = 5
+	if len(lines) > limit {
+		lines = append(lines[:limit], fmt.Sprintf("... and %d more", len(lines)-limit))
+	}
+	return "\n    " + strings.Join(lines, "\n    ")
 }
 
 // insideRepo reports whether dir is the repository root or beneath it.

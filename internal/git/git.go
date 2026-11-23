@@ -120,7 +120,9 @@ func (g *Git) Run(ctx context.Context, args ...string) ([]byte, error) {
 	return g.RunInput(ctx, nil, args...)
 }
 
-// RunInput is Run with data supplied on standard input.
+// RunInput is Run with data supplied on standard input. On failure the
+// standard output git wrote is returned along with the error, because some
+// commands (fsck) report their findings there.
 func (g *Git) RunInput(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 	cmd := g.command(ctx, args)
 	cmd.Stdin = stdin
@@ -129,7 +131,7 @@ func (g *Git) RunInput(ctx context.Context, stdin io.Reader, args ...string) ([]
 	cmd.Stdout = &stdout
 	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {
-		return nil, g.wrap(ctx.Err, args, stderr, err)
+		return stdout.Bytes(), g.wrap(ctx.Err, args, stderr, err)
 	}
 	return stdout.Bytes(), nil
 }

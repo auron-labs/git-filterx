@@ -181,18 +181,16 @@ func (c *Config) TemplateNames() []string {
 	return names
 }
 
-// TemplateRegexes returns the regexes of the named templates. Names are
-// case-insensitive because the config reader lowercases table keys.
-func (c *Config) TemplateRegexes(names []string) ([]string, error) {
-	var out []string
-	for _, name := range names {
-		exprs, ok := c.Templates[strings.ToLower(name)]
-		if !ok {
-			return nil, fmt.Errorf("unknown template %q", name)
-		}
-		out = append(out, exprs...)
+// TemplateRegexes returns the regexes of the named template under its
+// canonical name. Names are case-insensitive because the config reader
+// lowercases table keys.
+func (c *Config) TemplateRegexes(name string) (canonical string, regexes []string, err error) {
+	canonical = strings.ToLower(name)
+	regexes, ok := c.Templates[canonical]
+	if !ok {
+		return "", nil, fmt.Errorf("unknown template %q", name)
 	}
-	return out, nil
+	return canonical, regexes, nil
 }
 
 // Init writes the embedded default config to path, creating parent

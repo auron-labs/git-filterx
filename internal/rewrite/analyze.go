@@ -224,7 +224,8 @@ func (a *analysis) report(ctx context.Context, g *git.Git) (*Report, error) {
 		dup := ""
 		for blob := range info.blobs {
 			st.Size += sizes[blob]
-			if other, ok := a.seen[blob]; ok && (dup == "" || other < dup) {
+			// Empty content surviving elsewhere (placeholder files) reveals nothing.
+			if other, ok := a.seen[blob]; ok && sizes[blob] > 0 && (dup == "" || other < dup) {
 				dup = other
 			}
 		}

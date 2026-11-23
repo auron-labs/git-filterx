@@ -9,7 +9,7 @@ import (
 
 func TestSelectionPrecedence(t *testing.T) {
 	t.Run("exclude glob protects a path matched by a regex", func(t *testing.T) {
-		s, err := selection.New([]string{`\.env$`}, nil, []string{"examples/**"})
+		s, err := selection.New([]selection.Rule{{Template: "t", Pattern: `\.env$`}}, nil, []string{"examples/**"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestNoTemplateActive(t *testing.T) {
 }
 
 func TestConfigErrors(t *testing.T) {
-	_, err := selection.New([]string{"("}, nil, nil)
+	_, err := selection.New([]selection.Rule{{Template: "t", Pattern: "("}}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"("`) {
 		t.Errorf("bad regex error should name the entry, got %v", err)
 	}

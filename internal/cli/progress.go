@@ -20,9 +20,10 @@ func (a *app) stderrIsTerminal() bool {
 }
 
 // fancy reports whether colour and animation may be used on stderr: only on a
-// terminal and never when NO_COLOR is set.
+// terminal, never when NO_COLOR is set, and never with --verbose, whose log
+// lines would land in the middle of the spinner's line.
 func (a *app) fancy() bool {
-	return a.env.Getenv("NO_COLOR") == "" && a.stderrIsTerminal()
+	return !a.verbose && a.env.Getenv("NO_COLOR") == "" && a.stderrIsTerminal()
 }
 
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}

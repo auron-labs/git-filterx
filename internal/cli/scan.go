@@ -3,25 +3,57 @@ package cli
 import (
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/aaronflorey/git-filter/internal/preflight"
 	"github.com/aaronflorey/git-filter/internal/rewrite"
+	"github.com/aaronflorey/git-filter/internal/selection"
 )
 
-func writeScanReport(w io.Writer, r *rewrite.Report) {
+func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
+	rules := sel.Rules()
+	counts := make([]int, len(rules))
+	labels := make([]string, len(r.Paths))
+	for i, p := range r.Paths {
+		var names []string
+		for _, ri := range sel.Matched(p.Path) {
+			counts[ri]++
+			if n := rules[ri].Name(); !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+		labels[i] = strings.Join(names, ", ")
+	}
+
+	// Every rule is listed with what it selected, so one that selects
+	// nothing (a path never committed, a mistyped glob) is visible.
+	_, _ = fmt.Fprintln(w, "Rules:")
+	for i, rule := range rules {
+		desc := rule.Name()
+		if rule.Template != "" {
+			desc += " " + rule.Pattern
+		}
+		_, _ = fmt.Fprintf(w, "  %-9s  %s\n", plural(counts[i], "path"), desc)
+	}
+	for _, g := range sel.Excludes() {
+		_, _ = fmt.Fprintf(w, "  %-9s  exclude %s\n", "", g)
+	}
+	_, _ = fmt.Fprintln(w)
+
 	if len(r.Paths) == 0 {
 		_, _ = fmt.Fprintln(w, "Nothing matched: no path in the repository's history is selected.")
 		return
 	}
 
 	_, _ = fmt.Fprintf(w, "Selected paths (%d):\n", len(r.Paths))
-	for _, p := range r.Paths {
-		_, _ = fmt.Fprintf(w, "  %s  %s, %s\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size))
+	for i, p := range r.Paths {
+		_, _ = fmt.Fprintf(w, "  %s  %s, %s  [%s]\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size), labels[i])
 	}
 
 	_, _ = fmt.Fprintf(w, "\nRefs that would change (%d):\n", len(r.Refs))
-	for _, ref := range r.Refs {
-		_, _ = fmt.Fprintf(w, "  %s\n", ref)
+	for _, line := range refLines(r.Refs) {
+		_, _ = fmt.Fprintf(w, "  %s\n", line)
 	}
 
 	if len(r.Duplicates) > 0 {
@@ -40,6 +72,42 @@ func writePreflightWarnings(w io.Writer, conds []preflight.Condition) {
 	for _, c := range conds {
 		_, _ = fmt.Fprintf(w, "  %s\n", c)
 	}
+}
+
+// refLines names branches, tags and remote-tracking refs individually and
+// collapses each other namespace holding several refs (tools such as editors
+// keep hundreds of checkpoint refs) into one counted line. refs must be sorted.
+func refLines(refs []string) []string {
+	var lines []string
+	for i := 0; i < len(refs); {
+		ns := refNamespace(refs[i])
+		j := i + 1
+		for ns != "" && j < len(refs) && refNamespace(refs[j]) == ns {
+			j++
+		}
+		if j-i == 1 {
+			lines = append(lines, refs[i])
+		} else {
+			lines = append(lines, fmt.Sprintf("%s/* (%d refs)", ns, j-i))
+		}
+		i = j
+	}
+	return lines
+}
+
+// refNamespace returns the first two components of a ref outside branches,
+// tags and remote-tracking refs, or "" for those and for two-component refs.
+func refNamespace(ref string) string {
+	for _, p := range []string{"refs/heads/", "refs/tags/", "refs/remotes/"} {
+		if strings.HasPrefix(ref, p) {
+			return ""
+		}
+	}
+	parts := strings.SplitN(ref, "/", 3)
+	if len(parts) < 3 {
+		return ""
+	}
+	return parts[0] + "/" + parts[1]
 }
 
 func plural(n int, noun string) string {
@@ -68,8 +136,8 @@ func writeFinalReport(w io.Writer, paths int, res *rewrite.Result, backupPath st
 		plural(paths, "path"), plural(res.Recreated, "commit"), plural(res.Pruned, "commit"), plural(len(res.Updated), "ref"))
 	if len(res.Deleted) > 0 {
 		_, _ = fmt.Fprintf(w, "\nRefs deleted because no history was left (%d):\n", len(res.Deleted))
-		for _, r := range res.Deleted {
-			_, _ = fmt.Fprintf(w, "  %s\n", r)
+		for _, line := range refLines(res.Deleted) {
+			_, _ = fmt.Fprintf(w, "  %s\n", line)
 		}
 	}
 	_, _ = fmt.Fprintf(w, "\nBackup: %s\n", backupPath)

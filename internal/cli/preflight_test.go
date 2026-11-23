@@ -44,10 +44,17 @@ func TestPreflightConditions(t *testing.T) {
 		{"linked worktree", func(t *testing.T, dir string) {
 			gitIn(t, dir, "worktree", "add", "-q", filepath.Join(t.TempDir(), "wt"), "side")
 		}, []string{"linked worktrees"}},
-		{"foreign ref", func(t *testing.T, dir string) {
-			gitIn(t, dir, "update-ref", "refs/stash", "HEAD")
-			gitIn(t, dir, "update-ref", "refs/notes/commits", "HEAD")
-		}, []string{"outside branches, tags", "refs/stash", "refs/notes/commits"}},
+		{"stash", func(t *testing.T, dir string) {
+			writeFile(t, dir, "keep.txt", "stashed\n")
+			gitIn(t, dir, "stash", "-q")
+		}, []string{"stashed changes exist"}},
+		{"notes ref", func(t *testing.T, dir string) { gitIn(t, dir, "notes", "add", "-m", "n") }, []string{"cannot be rewritten", "refs/notes/commits"}},
+		{"missing object", func(t *testing.T, dir string) {
+			blob := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD:keep.txt"))
+			if err := os.Remove(filepath.Join(dir, ".git", "objects", blob[:2], blob[2:])); err != nil {
+				t.Fatal(err)
+			}
+		}, []string{"integrity check", "missing blob", "git fsck --connectivity-only"}},
 		{"ref to non-commit", func(t *testing.T, dir string) {
 			tree := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD^{tree}"))
 			gitIn(t, dir, "update-ref", "refs/tags/treetag", tree)
