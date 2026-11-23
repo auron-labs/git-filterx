@@ -1,0 +1,84 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / git ${{ matrix.git }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        git: [minimum, latest]
+    env:
+      GIT_FILTER_PROPERTY_SEEDS: ${{ github.event_name == 'schedule' && '200' || '8' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve git version
+        id: gitver
+        run: |
+          if [ "${{ matrix.git }}" = minimum ]; then
+            tag=$(sed -nE 's/.*MinVersion = Version\{([0-9]+), ([0-9]+)\}.*/v\1.\2.0/p' internal/git/git.go)
+          else
+            tag=$(git ls-remote --tags --refs https://github.com/git/git.git 'v[0-9]*.[0-9]*.[0-9]*' \
+              | sed 's|.*refs/tags/||' | grep -v -- '-rc' | sort -V | tail -n1)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Cache git build
+        id: gitcache
+        uses: actions/cache@v4
+        with:
+          path: ~/git-install
+          key: git-${{ runner.os }}-${{ runner.arch }}-${{ steps.gitver.outputs.tag }}
+
+      - name: Build git
+        if: steps.gitcache.outputs.cache-hit != 'true'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev gettext
+          fi
+          git clone --depth 1 --branch "${{ steps.gitver.outputs.tag }}" https://github.com/git/git.git "$RUNNER_TEMP/git-src"
+          cd "$RUNNER_TEMP/git-src"
+          make -j4 prefix="$HOME/git-install" NO_TCLTK=1 NO_GETTEXT=1 NO_EXPAT=1 NO_PERL=1 NO_PYTHON=1 install
+
+      - name: Use built git
+        run: |
+          echo "$HOME/git-install/bin" >> "$GITHUB_PATH"
+          echo "GIT_EXEC_PATH=$HOME/git-install/libexec/git-core" >> "$GITHUB_ENV"
+
+      - name: Show versions
+        run: |
+          git --version
+          go version
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race -count=1 ./...
+
+      - name: Fuzz stream filter
+        if: github.event_name == 'schedule'
+        run: go test ./internal/rewrite -run '^$' -fuzz FuzzStreamFilter -fuzztime 60s

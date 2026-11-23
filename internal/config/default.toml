@@ -1,0 +1,42 @@
+# git-filter configuration.
+#
+# Precedence, lowest to highest: built-in defaults, this file,
+# GIT_FILTER_* environment variables, command-line flags.
+# This file is the only file source; templates are never merged from elsewhere.
+
+# Templates activated on every invocation unless --template is given
+# (env: GIT_FILTER_DEFAULT_TEMPLATES, comma separated).
+default_templates = []
+
+# Move the origin remote back after a run (env: GIT_FILTER_RESTORE_ORIGIN).
+restore_origin = false
+
+# Where backups are stored; empty selects the built-in location
+# (env: GIT_FILTER_BACKUP_DIR).
+backup_dir = ""
+
+# Directory names skipped when backing up the working tree
+# (env: GIT_FILTER_SKIP_DIRS, comma separated).
+skip_dirs = ["node_modules", "vendor", "target", "dist", "build", ".venv"]
+
+# Templates are named lists of RE2 regexes matched, unanchored, against the
+# repository-relative forward-slash path of each file.
+[templates]
+dotenv = ['(^|/)\.env(\..+)?$']
+private-keys = [
+  '(^|/)id_(rsa|dsa|ecdsa|ed25519)$',
+  '\.(pem|key|p12|pfx|jks)$',
+]
+credentials = [
+  '(^|/)\.aws/credentials$',
+  '(^|/)\.netrc$',
+  '(^|/)credentials\.json$',
+]
+os-metadata = [
+  '(^|/)\.DS_Store$',
+  '(^|/)Thumbs\.db$',
+  '(^|/)desktop\.ini$',
+  '(^|/)\._[^/]+$',
+]
+editor-dirs = ['(^|/)\.(idea|vscode|vs)/']
+dependencies = ['(^|/)(node_modules|vendor|target|dist|build|\.venv|__pycache__)/']

@@ -1,0 +1,285 @@
+package rewrite
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filter/internal/selection"
+)
+
+// ExportArgs are the fixed git fast-export options the engine relies on: blobs
+// are referenced by id rather than streamed, and rename/copy detection is off
+// so the stream only carries modify and delete operations.
+func ExportArgs(v git.Version) []string {
+	args := []string{
+		"fast-export", "--all", "--no-data", "--no-renames", "--show-original-ids",
+		"--use-done-feature", "--reencode=no",
+		"--signed-tags=strip", "--tag-of-filtered-object=rewrite",
+	}
+	if v.AtLeast(git.Version{Major: 2, Minor: 50}) {
+		args = append(args, "--signed-commits=strip")
+	}
+	return args
+}
+
+// PathStat describes one selected path.
+type PathStat struct {
+	Path    string
+	Commits int   // commits that add, modify or delete the path
+	Size    int64 // total size of the distinct blobs the path has held
+}
+
+// Duplicate records that a selected path's content also exists elsewhere.
+type Duplicate struct {
+	Path  string // selected path
+	Other string // unselected path holding the same content
+}
+
+// Report is the outcome of analysing a repository.
+type Report struct {
+	Paths      []PathStat
+	Refs       []string // refs whose history would change
+	Duplicates []Duplicate
+	// Orphaned lists blobs that only selected paths ever held; they must be
+	// gone from the object store once the history is rewritten.
+	Orphaned []string
+}
+
+// Analyze streams the repository's history through the selection predicate
+// without changing anything.
+func Analyze(ctx context.Context, g *git.Git, sel *selection.Selector) (*Report, error) {
+	proc, err := g.Start(ctx, ExportArgs(g.Version)...)
+	if err != nil {
+		return nil, fmt.Errorf("starting export: %w", err)
+	}
+	a := newAnalysis(sel)
+	if err := a.consume(NewParser(proc.Stdout)); err != nil {
+		if errors.Is(err, ErrTruncated) {
+			if werr := proc.Wait(); werr != nil {
+				return nil, fmt.Errorf("export failed: %w", werr)
+			}
+		}
+		proc.Abort()
+		return nil, err
+	}
+	if err := proc.Wait(); err != nil {
+		return nil, fmt.Errorf("export failed: %w", err)
+	}
+	return a.report(ctx, g)
+}
+
+type pathInfo struct {
+	commits int
+	blobs   map[string]struct{}
+}
+
+type analysis struct {
+	sel *selection.Selector
+
+	affected map[string]bool   // commit mark -> touches or descends from a selected change
+	tips     map[string]string // ref -> mark of its tip commit
+	selected map[string]*pathInfo
+	// seen maps blob ids held by unselected paths to one such path.
+	seen   map[string]string
+	intern map[string]string
+}
+
+func newAnalysis(sel *selection.Selector) *analysis {
+	return &analysis{
+		sel:      sel,
+		affected: map[string]bool{},
+		tips:     map[string]string{},
+		selected: map[string]*pathInfo{},
+		seen:     map[string]string{},
+		intern:   map[string]string{},
+	}
+}
+
+func (a *analysis) resolve(ref string) (string, error) {
+	if _, ok := a.affected[ref]; !ok {
+		return "", fmt.Errorf("unsupported construct in export stream: reference to unknown commit %q", ref)
+	}
+	return ref, nil
+}
+
+func (a *analysis) consume(p *Parser) error {
+	for {
+		ev, err := p.Next()
+		if err != nil {
+			return err
+		}
+		switch e := ev.(type) {
+		case Done:
+			return nil
+		case *Commit:
+			if err := a.commit(e); err != nil {
+				return err
+			}
+		case *Reset:
+			if e.From == "" {
+				delete(a.tips, e.Ref)
+				continue
+			}
+			mark, err := a.resolve(e.From)
+			if err != nil {
+				return err
+			}
+			a.tips[e.Ref] = mark
+		case *Tag:
+			mark, err := a.resolve(e.From)
+			if err != nil {
+				return err
+			}
+			a.tips["refs/tags/"+e.Name] = mark
+		}
+	}
+}
+
+func (a *analysis) commit(c *Commit) error {
+	var parents []string
+	if c.From != "" {
+		parents = append(parents, c.From)
+	} else if tip, ok := a.tips[c.Ref]; ok {
+		parents = append(parents, tip)
+	}
+	parents = append(parents, c.Merges...)
+
+	affected := false
+	for _, p := range parents {
+		mark, err := a.resolve(p)
+		if err != nil {
+			return err
+		}
+		affected = affected || a.affected[mark]
+	}
+
+	touched := map[string]bool{}
+	for _, ch := range c.Changes {
+		if a.sel.Match(ch.Path) {
+			affected = true
+			touched[ch.Path] = true
+			info := a.selected[ch.Path]
+			if info == nil {
+				info = &pathInfo{blobs: map[string]struct{}{}}
+				a.selected[a.internPath(ch.Path)] = info
+			}
+			if ch.Op == 'M' && ch.Mode != "160000" {
+				info.blobs[ch.Blob] = struct{}{}
+			}
+			continue
+		}
+		if ch.Op == 'M' && ch.Mode != "160000" {
+			if _, ok := a.seen[ch.Blob]; !ok {
+				a.seen[ch.Blob] = a.internPath(ch.Path)
+			}
+		}
+	}
+	for path := range touched {
+		a.selected[path].commits++
+	}
+
+	a.affected[c.Mark] = affected
+	a.tips[c.Ref] = c.Mark
+	return nil
+}
+
+func (a *analysis) internPath(p string) string {
+	if s, ok := a.intern[p]; ok {
+		return s
+	}
+	a.intern[p] = p
+	return p
+}
+
+func (a *analysis) report(ctx context.Context, g *git.Git) (*Report, error) {
+	r := &Report{}
+	for ref, mark := range a.tips {
+		if a.affected[mark] {
+			r.Refs = append(r.Refs, ref)
+		}
+	}
+	sort.Strings(r.Refs)
+
+	paths := make([]string, 0, len(a.selected))
+	for p := range a.selected {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+
+	sizes, err := blobSizes(ctx, g, a.selected)
+	if err != nil {
+		return nil, err
+	}
+	orphaned := map[string]struct{}{}
+	for _, p := range paths {
+		info := a.selected[p]
+		st := PathStat{Path: p, Commits: info.commits}
+		dup := ""
+		for blob := range info.blobs {
+			st.Size += sizes[blob]
+			if other, ok := a.seen[blob]; ok && (dup == "" || other < dup) {
+				dup = other
+			}
+		}
+		r.Paths = append(r.Paths, st)
+		for blob := range info.blobs {
+			if _, shared := a.seen[blob]; !shared {
+				orphaned[blob] = struct{}{}
+			}
+		}
+		if dup != "" {
+			r.Duplicates = append(r.Duplicates, Duplicate{Path: p, Other: dup})
+		}
+	}
+	for blob := range orphaned {
+		r.Orphaned = append(r.Orphaned, blob)
+	}
+	sort.Strings(r.Orphaned)
+	return r, nil
+}
+
+// blobSizes asks git for the size of every distinct selected blob.
+func blobSizes(ctx context.Context, g *git.Git, selected map[string]*pathInfo) (map[string]int64, error) {
+	ids := map[string]struct{}{}
+	for _, info := range selected {
+		for b := range info.blobs {
+			ids[b] = struct{}{}
+		}
+	}
+	sizes := make(map[string]int64, len(ids))
+	if len(ids) == 0 {
+		return sizes, nil
+	}
+	pr, pw := io.Pipe()
+	go func() {
+		w := bufio.NewWriter(pw)
+		for id := range ids {
+			_, _ = w.WriteString(id + "\n")
+		}
+		pw.CloseWithError(w.Flush())
+	}()
+	out, err := g.RunInput(ctx, pr, "cat-file", "--batch-check=%(objectname) %(objectsize)")
+	_ = pr.Close()
+	if err != nil {
+		return nil, fmt.Errorf("reading blob sizes: %w", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			return nil, fmt.Errorf("unexpected cat-file output %q", line)
+		}
+		n, err := strconv.ParseInt(f[1], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("unexpected cat-file output %q", line)
+		}
+		sizes[f[0]] = n
+	}
+	return sizes, nil
+}
