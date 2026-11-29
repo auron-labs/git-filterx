@@ -19,6 +19,13 @@ backup_dir = ""
 # (env: GIT_FILTER_SKIP_DIRS, comma separated).
 skip_dirs = ["node_modules", "vendor", "target", "dist", "build", ".venv"]
 
+# Co-authored-by trailers to remove from every commit message. Each entry is an
+# RE2 regex matched, unanchored, against the trailer's value ("Name <email>");
+# a trailer is removed when any entry matches. Example:
+#   strip_coauthors = ['(?i)noreply@anthropic\.com', '(?i)\bcopilot\b']
+# (env: GIT_FILTER_STRIP_COAUTHORS, comma separated).
+strip_coauthors = []
+
 # Templates are named lists of RE2 regexes matched, unanchored, against the
 # repository-relative forward-slash path of each file.
 [templates]

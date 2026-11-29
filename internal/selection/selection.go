@@ -2,6 +2,7 @@
 package selection
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
 
@@ -23,17 +24,29 @@ func (r Rule) Name() string {
 	return "template " + r.Template
 }
 
+// coauthorTrailer captures the value of a Co-authored-by line.
+var coauthorTrailer = regexp.MustCompile(`(?i)^co-authored-by:[ \t]*(.*)$`)
+
 // Selector implements: (any rule matches) AND NOT any exclude glob matches.
+// It also selects Co-authored-by trailers whose value matches a pattern.
 type Selector struct {
-	rules    []Rule
-	regexes  []*regexp.Regexp // parallel to rules; nil for an include glob
-	excludes []string
+	rules     []Rule
+	regexes   []*regexp.Regexp // parallel to rules; nil for an include glob
+	excludes  []string
+	coauthors []*regexp.Regexp
 }
 
-// New validates and compiles template regexes, include globs and exclude
-// globs. Errors name the offending entry.
-func New(templates []Rule, includes, excludes []string) (*Selector, error) {
+// New validates and compiles template regexes, include globs, exclude globs
+// and co-author regexes. Errors name the offending entry.
+func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, error) {
 	s := &Selector{excludes: excludes}
+	for _, expr := range coauthors {
+		re, err := regexp.Compile(expr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid co-author regex %q: %w", expr, err)
+		}
+		s.coauthors = append(s.coauthors, re)
+	}
 	for _, r := range templates {
 		re, err := regexp.Compile(r.Pattern)
 		if err != nil {
@@ -59,7 +72,40 @@ func New(templates []Rule, includes, excludes []string) (*Selector, error) {
 
 // Active reports whether anything can be selected at all.
 func (s *Selector) Active() bool {
-	return len(s.rules) > 0
+	return len(s.rules) > 0 || len(s.coauthors) > 0
+}
+
+// HasCoauthors reports whether any co-author regex is configured.
+func (s *Selector) HasCoauthors() bool { return len(s.coauthors) > 0 }
+
+// StripCoauthors removes every Co-authored-by line of msg whose value ("Name
+// <email>") matches a co-author regex, and reports whether any was removed.
+func (s *Selector) StripCoauthors(msg []byte) ([]byte, bool) {
+	if len(s.coauthors) == 0 {
+		return msg, false
+	}
+	lines := bytes.Split(msg, []byte("\n"))
+	kept := make([][]byte, 0, len(lines))
+	for _, l := range lines {
+		if m := coauthorTrailer.FindSubmatch(l); m != nil && s.coauthored(m[1]) {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	if len(kept) == len(lines) {
+		return msg, false
+	}
+	// A trailer block that is now empty leaves its separating blank line behind.
+	return append(bytes.TrimRight(bytes.Join(kept, []byte("\n")), "\n"), '\n'), true
+}
+
+func (s *Selector) coauthored(value []byte) bool {
+	for _, re := range s.coauthors {
+		if re.Match(value) {
+			return true
+		}
+	}
+	return false
 }
 
 // Rules returns the selecting rules in evaluation order.

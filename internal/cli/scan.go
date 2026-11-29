@@ -41,14 +41,19 @@ func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
 	}
 	_, _ = fmt.Fprintln(w)
 
-	if len(r.Paths) == 0 {
+	if len(r.Paths) == 0 && r.Coauthored == 0 {
 		_, _ = fmt.Fprintln(w, "Nothing matched: no path in the repository's history is selected.")
 		return
 	}
 
-	_, _ = fmt.Fprintf(w, "Selected paths (%d):\n", len(r.Paths))
-	for i, p := range r.Paths {
-		_, _ = fmt.Fprintf(w, "  %s  %s, %s  [%s]\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size), labels[i])
+	if len(r.Paths) > 0 {
+		_, _ = fmt.Fprintf(w, "Selected paths (%d):\n", len(r.Paths))
+		for i, p := range r.Paths {
+			_, _ = fmt.Fprintf(w, "  %s  %s, %s  [%s]\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size), labels[i])
+		}
+	}
+	if r.Coauthored > 0 {
+		_, _ = fmt.Fprintf(w, "Co-author trailers would be removed from %s.\n", plural(r.Coauthored, "commit"))
 	}
 
 	_, _ = fmt.Fprintf(w, "\nRefs that would change (%d):\n", len(r.Refs))
@@ -131,9 +136,17 @@ func formatSize(n int64) string {
 	return fmt.Sprintf("%.1f %ciB", f, suffix[i])
 }
 
-func writeFinalReport(w io.Writer, paths int, res *rewrite.Result, backupPath string) {
-	_, _ = fmt.Fprintf(w, "\nRemoved %s from history: %s rewritten, %s dropped, %s updated.\n",
-		plural(paths, "path"), plural(res.Recreated, "commit"), plural(res.Pruned, "commit"), plural(len(res.Updated), "ref"))
+func writeFinalReport(w io.Writer, paths, coauthored int, res *rewrite.Result, backupPath string) {
+	if paths > 0 || coauthored == 0 {
+		_, _ = fmt.Fprintf(w, "\nRemoved %s from history: ", plural(paths, "path"))
+	} else {
+		_, _ = fmt.Fprint(w, "\nHistory rewritten: ")
+	}
+	_, _ = fmt.Fprintf(w, "%s rewritten, %s dropped, %s updated.\n",
+		plural(res.Recreated, "commit"), plural(res.Pruned, "commit"), plural(len(res.Updated), "ref"))
+	if coauthored > 0 {
+		_, _ = fmt.Fprintf(w, "Co-author trailers removed from %s.\n", plural(coauthored, "commit"))
+	}
 	if len(res.Deleted) > 0 {
 		_, _ = fmt.Fprintf(w, "\nRefs deleted because no history was left (%d):\n", len(res.Deleted))
 		for _, line := range refLines(res.Deleted) {

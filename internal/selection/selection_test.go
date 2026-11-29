@@ -9,7 +9,7 @@ import (
 
 func TestSelectionPrecedence(t *testing.T) {
 	t.Run("exclude glob protects a path matched by a regex", func(t *testing.T) {
-		s, err := selection.New([]selection.Rule{{Template: "t", Pattern: `\.env$`}}, nil, []string{"examples/**"})
+		s, err := selection.New([]selection.Rule{{Template: "t", Pattern: `\.env$`}}, nil, []string{"examples/**"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -21,7 +21,7 @@ func TestSelectionPrecedence(t *testing.T) {
 		}
 	})
 	t.Run("exclude glob protects a path matched by an include glob", func(t *testing.T) {
-		s, err := selection.New(nil, []string{"secrets/**"}, []string{"secrets/keep.txt"})
+		s, err := selection.New(nil, []string{"secrets/**"}, []string{"secrets/keep.txt"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,7 +30,7 @@ func TestSelectionPrecedence(t *testing.T) {
 		}
 	})
 	t.Run("globs are anchored and star does not cross slash", func(t *testing.T) {
-		s, err := selection.New(nil, []string{"*.log"}, nil)
+		s, err := selection.New(nil, []string{"*.log"}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +41,7 @@ func TestSelectionPrecedence(t *testing.T) {
 }
 
 func TestNoTemplateActive(t *testing.T) {
-	s, err := selection.New(nil, nil, []string{"x"})
+	s, err := selection.New(nil, nil, []string{"x"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,12 +51,42 @@ func TestNoTemplateActive(t *testing.T) {
 }
 
 func TestConfigErrors(t *testing.T) {
-	_, err := selection.New([]selection.Rule{{Template: "t", Pattern: "("}}, nil, nil)
+	_, err := selection.New([]selection.Rule{{Template: "t", Pattern: "("}}, nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"("`) {
 		t.Errorf("bad regex error should name the entry, got %v", err)
 	}
-	_, err = selection.New(nil, []string{"[a"}, nil)
+	_, err = selection.New(nil, []string{"[a"}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"[a"`) {
 		t.Errorf("bad glob error should name the entry, got %v", err)
+	}
+}
+
+func TestStripCoauthors(t *testing.T) {
+	s, err := selection.New(nil, nil, nil, []string{`(?i)noreply@anthropic\.com`, `^Bot `})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		in, want string
+		changed  bool
+	}{
+		"trailer block emptied": {"fix\n\nCo-authored-by: Claude <noreply@anthropic.com>\n", "fix\n", true},
+		"keeps other trailers": {
+			"fix\n\nSigned-off-by: A <a@x>\nco-authored-by: Bot <b@x>\nCo-authored-by: Human <h@x>\n",
+			"fix\n\nSigned-off-by: A <a@x>\nCo-authored-by: Human <h@x>\n", true,
+		},
+		"no match":              {"fix\n\nCo-authored-by: Human <h@x>\n", "", false},
+		"pattern not a trailer": {"mentions noreply@anthropic.com\n", "", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, changed := s.StripCoauthors([]byte(tc.in))
+			if changed != tc.changed || (changed && string(got) != tc.want) {
+				t.Errorf("got %q, %v; want %q, %v", got, changed, tc.want, tc.changed)
+			}
+		})
+	}
+	if _, err := selection.New(nil, nil, nil, []string{"("}); err == nil {
+		t.Error("invalid co-author regex must be rejected")
 	}
 }

@@ -60,7 +60,8 @@ Configuration
     1. built-in defaults
     2. the config file
     3. environment variables (GIT_FILTER_DEFAULT_TEMPLATES, GIT_FILTER_RESTORE_ORIGIN,
-       GIT_FILTER_BACKUP_DIR, GIT_FILTER_SKIP_DIRS; GIT_FILTER_CONFIG selects the file)
+       GIT_FILTER_BACKUP_DIR, GIT_FILTER_SKIP_DIRS,
+       GIT_FILTER_STRIP_COAUTHORS; GIT_FILTER_CONFIG selects the file)
     4. command-line flags
   --template replaces the configured default templates for that invocation.
 
@@ -72,7 +73,7 @@ Selection
 func NewRoot(env Env, version string) *cobra.Command {
 	a := &app{env: env, version: version}
 
-	configHint := "(user config directory)/git-filter/config.toml"
+	configHint := "~/.config/git-filter/config.toml"
 	if path, _, err := config.ResolvePath("", env.Getenv); err == nil {
 		configHint = path
 	}
@@ -205,7 +206,7 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 			rules = append(rules, selection.Rule{Template: canonical, Pattern: expr})
 		}
 	}
-	sel, err := selection.New(rules, f.includes, f.excludes)
+	sel, err := selection.New(rules, f.includes, f.excludes, cfg.StripCoauthors)
 	if err != nil {
 		return nil, misuse(err)
 	}
@@ -228,7 +229,7 @@ func (a *app) scanCmd() *cobra.Command {
 				return err
 			}
 			if !sel.Active() {
-				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob or default template is active.")
+				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template or strip_coauthors pattern is active.")
 				return nil
 			}
 			g, err := git.Open(cmd.Context(), a.dir, a.logger())
@@ -271,7 +272,7 @@ func (a *app) runCmd() *cobra.Command {
 				return err
 			}
 			if !sel.Active() {
-				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob or default template is active.")
+				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template or strip_coauthors pattern is active.")
 				return nil
 			}
 			g, err := git.Open(cmd.Context(), a.dir, a.logger())

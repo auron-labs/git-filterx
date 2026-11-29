@@ -45,6 +45,7 @@ type Duplicate struct {
 // Report is the outcome of analysing a repository.
 type Report struct {
 	Paths      []PathStat
+	Coauthored int      // commits whose message carries a selected Co-authored-by trailer
 	Refs       []string // refs whose history would change
 	Duplicates []Duplicate
 	// Orphaned lists blobs that only selected paths ever held; they must be
@@ -83,9 +84,10 @@ type pathInfo struct {
 type analysis struct {
 	sel *selection.Selector
 
-	affected map[string]bool   // commit mark -> touches or descends from a selected change
-	tips     map[string]string // ref -> mark of its tip commit
-	selected map[string]*pathInfo
+	affected   map[string]bool   // commit mark -> touches or descends from a selected change
+	tips       map[string]string // ref -> mark of its tip commit
+	selected   map[string]*pathInfo
+	coauthored int
 	// seen maps blob ids held by unselected paths to one such path.
 	seen   map[string]string
 	intern map[string]string
@@ -160,6 +162,11 @@ func (a *analysis) commit(c *Commit) error {
 		affected = affected || a.affected[mark]
 	}
 
+	if _, stripped := a.sel.StripCoauthors(c.Message); stripped {
+		affected = true
+		a.coauthored++
+	}
+
 	touched := map[string]bool{}
 	for _, ch := range c.Changes {
 		if a.sel.Match(ch.Path) {
@@ -199,7 +206,7 @@ func (a *analysis) internPath(p string) string {
 }
 
 func (a *analysis) report(ctx context.Context, g *git.Git) (*Report, error) {
-	r := &Report{}
+	r := &Report{Coauthored: a.coauthored}
 	for ref, mark := range a.tips {
 		if a.affected[mark] {
 			r.Refs = append(r.Refs, ref)

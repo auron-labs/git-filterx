@@ -63,6 +63,7 @@ type ref struct {
 
 type rewriter struct {
 	match func(path string) bool
+	strip func(msg []byte) ([]byte, bool) // nil leaves messages alone
 	g     *git.Git
 	out   *bufio.Writer
 
@@ -94,7 +95,7 @@ func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector) (*Result,
 	defer func() { _ = os.Remove(marksPath) }()
 
 	w := &rewriter{
-		match: sel.Match, g: g,
+		match: sel.Match, strip: sel.StripCoauthors, g: g,
 		tips: map[string]string{}, nodes: map[string]*node{}, byOID: map[string]*node{},
 		tags: map[string]*tagOutcome{},
 	}
@@ -232,6 +233,12 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 		}
 	}
 	affected := len(kept) < len(c.Changes)
+	if w.strip != nil {
+		var stripped bool
+		if c.Message, stripped = w.strip(c.Message); stripped {
+			affected = true
+		}
+	}
 	for _, p := range parents {
 		affected = affected || p.repl != p.oid
 	}
@@ -287,6 +294,7 @@ func (w *rewriter) emitCommit(ctx context.Context, c *Commit, parents []string, 
 	w.staged = true
 	_, _ = fmt.Fprintf(b, "commit %s\nmark %s\n", stageCommits, c.Mark)
 	_, _ = b.Write(c.Header)
+	_, _ = b.Write(dataBlock(c.Message))
 	for i, p := range parents {
 		kw := "merge"
 		if i == 0 {

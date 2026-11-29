@@ -20,6 +20,9 @@ func Verify(ctx context.Context, g *git.Git, sel *selection.Selector, orphaned [
 	if len(report.Paths) > 0 {
 		return fmt.Errorf("%d selected paths are still in history", len(report.Paths))
 	}
+	if report.Coauthored > 0 {
+		return fmt.Errorf("%d commits still carry a selected co-author trailer", report.Coauthored)
+	}
 
 	if len(orphaned) > 0 {
 		out, err := g.RunInput(ctx, strings.NewReader(strings.Join(orphaned, "\n")+"\n"), "cat-file", "--batch-check=%(objectname) %(objecttype)")

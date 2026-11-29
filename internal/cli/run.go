@@ -30,7 +30,7 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 		return failure(fmt.Errorf("analysing history: %w", err))
 	}
 	writeScanReport(out, sel, report)
-	if len(report.Paths) == 0 {
+	if len(report.Paths) == 0 && report.Coauthored == 0 {
 		return nil
 	}
 
@@ -117,6 +117,6 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 		return failure(err)
 	}
 
-	writeFinalReport(out, len(report.Paths), res, b.Path)
+	writeFinalReport(out, len(report.Paths), report.Coauthored, res, b.Path)
 	return nil
 }

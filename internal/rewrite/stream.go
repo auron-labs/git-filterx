@@ -25,8 +25,8 @@ type Change struct {
 	Line string // the command exactly as exported, for re-emitting the path
 }
 
-// Commit is a fast-export commit command. Identities and message are only
-// kept, verbatim, when the parser has KeepRaw set.
+// Commit is a fast-export commit command. Identities are only kept, verbatim,
+// when the parser has KeepRaw set.
 type Commit struct {
 	Ref     string
 	Mark    string
@@ -34,9 +34,10 @@ type Commit struct {
 	From    string // empty when the commit continues the ref's previous tip
 	Merges  []string
 	Changes []Change
-	// Header is the author, committer and encoding lines followed by the
-	// counted message block, exactly as exported.
+	// Header is the author, committer and encoding lines, exactly as exported.
 	Header []byte
+	// Message is the commit message, exactly as exported.
+	Message []byte
 }
 
 // Reset points a ref at From, or clears it when From is empty.
@@ -169,11 +170,11 @@ header:
 				c.Header = append(append(c.Header, line...), '\n')
 			}
 		case strings.HasPrefix(line, "data "):
-			block, err := p.readData(line)
+			msg, err := p.readData(line, true)
 			if err != nil {
 				return nil, err
 			}
-			c.Header = append(c.Header, block...)
+			c.Message = msg
 			break header
 		default:
 			return nil, unsupported(line)
@@ -257,11 +258,13 @@ func (p *Parser) tag(name string) (Event, error) {
 				t.Header = append(append(t.Header, line...), '\n')
 			}
 		case strings.HasPrefix(line, "data "):
-			block, err := p.readData(line)
+			msg, err := p.readData(line, p.KeepRaw)
 			if err != nil {
 				return nil, err
 			}
-			t.Header = append(t.Header, block...)
+			if p.KeepRaw {
+				t.Header = append(t.Header, dataBlock(msg)...)
+			}
 			if t.From == "" {
 				return nil, errors.New("unsupported construct in export stream: tag without a from")
 			}
@@ -272,28 +275,30 @@ func (p *Parser) tag(name string) (Event, error) {
 	}
 }
 
+// dataBlock frames a payload as a counted "data <n>" block ending in one LF.
+func dataBlock(payload []byte) []byte {
+	return append(append(fmt.Appendf(nil, "data %d\n", len(payload)), payload...), '\n')
+}
+
 // readData consumes a counted "data <n>" block and its optional trailing LF.
-// With KeepRaw it returns the block, normalised to end in one LF.
-func (p *Parser) readData(line string) ([]byte, error) {
+// With keep it returns the payload.
+func (p *Parser) readData(line string, keep bool) ([]byte, error) {
 	n, err := strconv.ParseInt(strings.TrimPrefix(line, "data "), 10, 64)
 	if err != nil || n < 0 {
 		return nil, unsupported(line)
 	}
-	var block []byte
-	if p.KeepRaw {
+	var payload []byte
+	if keep {
 		// Grow with the bytes actually read: n is untrusted and may vastly
 		// exceed the input.
 		var buf bytes.Buffer
-		buf.WriteString(line)
-		buf.WriteByte('\n')
 		if got, err := io.CopyN(&buf, p.r, n); err != nil {
 			if errors.Is(err, io.EOF) && got < n {
 				return nil, ErrTruncated
 			}
 			return nil, fmt.Errorf("reading export stream: %w", err)
 		}
-		buf.WriteByte('\n')
-		block = buf.Bytes()
+		payload = buf.Bytes()
 	} else if got, err := io.CopyN(io.Discard, p.r, n); err != nil {
 		if errors.Is(err, io.EOF) && got < n {
 			return nil, ErrTruncated
@@ -303,7 +308,7 @@ func (p *Parser) readData(line string) ([]byte, error) {
 	if b, err := p.r.Peek(1); err == nil && b[0] == '\n' {
 		_, _ = p.r.Discard(1)
 	}
-	return block, nil
+	return payload, nil
 }
 
 func parseModify(rest string) (Change, error) {

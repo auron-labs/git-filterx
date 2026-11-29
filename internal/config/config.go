@@ -32,6 +32,7 @@ const (
 	keyRestoreOrigin    = "restore_origin"
 	keyBackupDir        = "backup_dir"
 	keySkipDirs         = "skip_dirs"
+	keyStripCoauthors   = "strip_coauthors"
 )
 
 // Override keys accepted by Load.
@@ -46,11 +47,12 @@ type Config struct {
 	RestoreOrigin    bool                `mapstructure:"restore_origin"`
 	BackupDir        string              `mapstructure:"backup_dir"`
 	SkipDirs         []string            `mapstructure:"skip_dirs"`
+	StripCoauthors   []string            `mapstructure:"strip_coauthors"`
 	Templates        map[string][]string `mapstructure:"templates"`
 }
 
 // ResolvePath returns the config file location: the flag value, else the
-// GIT_FILTER_CONFIG variable, else the file in the user's config directory.
+// GIT_FILTER_CONFIG variable, else $XDG_CONFIG_HOME or ~/.config.
 // explicit reports whether the location was requested rather than defaulted.
 func ResolvePath(flagValue string, getenv func(string) string) (path string, explicit bool, err error) {
 	if flagValue != "" {
@@ -61,10 +63,12 @@ func ResolvePath(flagValue string, getenv func(string) string) (path string, exp
 	}
 	dir := getenv("XDG_CONFIG_HOME")
 	if dir == "" {
-		dir, err = os.UserConfigDir()
+		// ~/.config on macOS too, rather than os.UserConfigDir's Library/Application Support.
+		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", false, fmt.Errorf("locate user config directory: %w", err)
+			return "", false, fmt.Errorf("locate home directory: %w", err)
 		}
+		dir = filepath.Join(home, ".config")
 	}
 	return filepath.Join(dir, "git-filter", "config.toml"), false, nil
 }
@@ -93,7 +97,7 @@ func Load(path string, explicit bool, getenv func(string) string, overrides map[
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
-	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs} {
+	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs, keyStripCoauthors} {
 		v.SetDefault(key, defaults.Get(key))
 	}
 
@@ -126,7 +130,7 @@ func read(data []byte) (*viper.Viper, error) {
 }
 
 func applyEnv(v *viper.Viper, getenv func(string) string) error {
-	for _, key := range []string{keyDefaultTemplates, keySkipDirs} {
+	for _, key := range []string{keyDefaultTemplates, keySkipDirs, keyStripCoauthors} {
 		if val := getenv(EnvPrefix + strings.ToUpper(key)); val != "" {
 			v.Set(key, splitList(val))
 		}
@@ -161,6 +165,11 @@ func (c *Config) validate() error {
 			if _, err := regexp.Compile(expr); err != nil {
 				return fmt.Errorf("template %q: invalid regex %q: %w", name, expr, err)
 			}
+		}
+	}
+	for _, expr := range c.StripCoauthors {
+		if _, err := regexp.Compile(expr); err != nil {
+			return fmt.Errorf("strip_coauthors: invalid regex %q: %w", expr, err)
 		}
 	}
 	for _, name := range c.DefaultTemplates {

@@ -4,11 +4,13 @@ Removes every trace of a configured set of paths from a git repository, in place
 
 ## Configuration
 
-Config file: `$XDG_CONFIG_HOME/git-filter/config.toml` (or the OS user config directory). `git filter config init` writes a starter file; `--config` or `GIT_FILTER_CONFIG` selects another.
+Config file: `$XDG_CONFIG_HOME/git-filter/config.toml` (default `~/.config`). `git filter config init` writes a starter file; `--config` or `GIT_FILTER_CONFIG` selects another.
 
 Precedence, lowest to highest: built-in defaults, config file, `GIT_FILTER_*` environment variables, flags. With no config file the built-in templates are available but none is active.
 
 Paths are selected when they match an active template regex or an `--include` glob and do not match an `--exclude` glob. `--template` replaces the configured default templates.
+
+`strip_coauthors` lists RE2 regexes matched against the value (`Name <email>`) of each `Co-authored-by:` trailer; matching trailers are removed from every commit message whenever `run` executes, alone or alongside path removal.
 
 ## Shell completion
 
