@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/selection"
 )
 
 // ExportArgs are the fixed git fast-export options the engine relies on: blobs
@@ -53,10 +52,17 @@ type Report struct {
 	Orphaned []string
 }
 
+// Matcher selects paths and Co-authored-by trailers; *selection.Selector is one.
+type Matcher interface {
+	Match(path string) bool
+	StripCoauthors(msg []byte) ([]byte, bool)
+}
+
 // Analyze streams the repository's history through the selection predicate
-// without changing anything.
-func Analyze(ctx context.Context, g *git.Git, sel *selection.Selector) (*Report, error) {
-	proc, err := g.Start(ctx, ExportArgs(g.Version)...)
+// without changing anything. extra is appended to the export arguments, such
+// as "--reflog" to include commits only the reflogs reach.
+func Analyze(ctx context.Context, g *git.Git, sel Matcher, extra ...string) (*Report, error) {
+	proc, err := g.Start(ctx, append(ExportArgs(g.Version), extra...)...)
 	if err != nil {
 		return nil, fmt.Errorf("starting export: %w", err)
 	}
@@ -82,7 +88,7 @@ type pathInfo struct {
 }
 
 type analysis struct {
-	sel *selection.Selector
+	sel Matcher
 
 	affected   map[string]bool   // commit mark -> touches or descends from a selected change
 	tips       map[string]string // ref -> mark of its tip commit
@@ -93,7 +99,7 @@ type analysis struct {
 	intern map[string]string
 }
 
-func newAnalysis(sel *selection.Selector) *analysis {
+func newAnalysis(sel Matcher) *analysis {
 	return &analysis{
 		sel:      sel,
 		affected: map[string]bool{},

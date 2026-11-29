@@ -90,3 +90,23 @@ func TestStripCoauthors(t *testing.T) {
 		t.Error("invalid co-author regex must be rejected")
 	}
 }
+
+func TestFinder(t *testing.T) {
+	f, err := selection.NewFinder([]selection.Rule{{Template: "credentials", Pattern: `(^|/)credentials\.json$`}}, []string{`\.(go|json)$`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		"main.go":                 false,
+		"config/app.json":         false,
+		"config/credentials.json": true, // a template overrides the allow list
+		"dump.sql.gz":             true,
+	} {
+		if got := f.Match(path); got != want {
+			t.Errorf("Match(%q) = %v, want %v", path, got, want)
+		}
+	}
+	if _, err := selection.NewFinder(nil, []string{"("}); err == nil {
+		t.Error("invalid allow regex must be rejected")
+	}
+}

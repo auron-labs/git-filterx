@@ -69,6 +69,28 @@ func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
 	}
 }
 
+func writeFindReport(w io.Writer, f *selection.Finder, r *rewrite.Report) {
+	if len(r.Paths) == 0 {
+		_, _ = fmt.Fprintln(w, "Nothing found: every path in history matches find_allow and no template.")
+		return
+	}
+	rules := f.Rules()
+	_, _ = fmt.Fprintf(w, "Paths that may be unwanted (%d):\n", len(r.Paths))
+	for _, p := range r.Paths {
+		var names []string
+		for _, ri := range f.Matched(p.Path) {
+			if n := rules[ri].Name(); !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+		if !f.Allowed(p.Path) {
+			names = append(names, "not in find_allow")
+		}
+		_, _ = fmt.Fprintf(w, "  %s  %s, %s  [%s]\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size), strings.Join(names, ", "))
+	}
+	_, _ = fmt.Fprintln(w, "\nPreview removing paths with `git filter scan --template <name>` or `--include <glob>`.")
+}
+
 func writePreflightWarnings(w io.Writer, conds []preflight.Condition) {
 	if len(conds) == 0 {
 		return

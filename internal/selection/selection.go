@@ -158,3 +158,42 @@ func (s *Selector) matches(i int, path string) bool {
 	ok, _ := doublestar.Match(s.rules[i].Pattern, path)
 	return ok
 }
+
+// Finder selects, for review, every path a template regex matches (secrets can
+// hide behind ordinary extensions) and every path no allow regex matches.
+type Finder struct {
+	*Selector
+	allow []*regexp.Regexp
+}
+
+// NewFinder compiles the template rules and allow regexes.
+func NewFinder(templates []Rule, allow []string) (*Finder, error) {
+	s, err := New(templates, nil, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	f := &Finder{Selector: s}
+	for _, expr := range allow {
+		re, err := regexp.Compile(expr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid allow regex %q: %w", expr, err)
+		}
+		f.allow = append(f.allow, re)
+	}
+	return f, nil
+}
+
+// Match reports whether path is worth reviewing.
+func (f *Finder) Match(path string) bool {
+	return f.Selector.Match(path) || !f.Allowed(path)
+}
+
+// Allowed reports whether an allow regex matches path.
+func (f *Finder) Allowed(path string) bool {
+	for _, re := range f.allow {
+		if re.MatchString(path) {
+			return true
+		}
+	}
+	return false
+}

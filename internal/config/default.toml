@@ -26,6 +26,23 @@ skip_dirs = ["node_modules", "vendor", "target", "dist", "build", ".venv"]
 # (env: GIT_FILTER_STRIP_COAUTHORS, comma separated).
 strip_coauthors = []
 
+# Paths `git filter find` treats as expected. Each entry is an RE2 regex
+# matched, unanchored, against the repository-relative forward-slash path;
+# find lists every path in history no entry matches, plus every path any
+# template matches, whatever this list says
+# (env: GIT_FILTER_FIND_ALLOW, comma separated).
+find_allow = [
+  # Source code
+  '(?i)\.(go|rs|c|h|cc|cpp|cxx|hpp|hh|hxx|m|mm|swift|kt|kts|java|scala|sc|groovy|clj|cljs|cljc|edn|ex|exs|erl|hrl|hs|ml|mli|fs|fsi|fsx|cs|vb|py|pyi|rb|rake|php|pl|pm|lua|r|jl|dart|zig|nim|v|sv|vhd|vhdl|js|mjs|cjs|jsx|ts|mts|cts|tsx|vue|svelte|astro|elm|sh|bash|zsh|fish|ps1|psm1|bat|cmd|sql|graphql|gql|proto|thrift|tf|hcl|nix|cmake|gradle|asm|s|tmpl|tpl|j2|erb|ejs|hbs|mustache)$',
+  # Markup, styles and documentation
+  '(?i)\.(md|markdown|mdx|rst|adoc|txt|html|htm|css|scss|sass|less|svg|xml|xsd|xsl)$',
+  # Configuration and manifests
+  '(?i)\.(json|jsonc|json5|yaml|yml|toml|ini|cfg|pkl|lock|sum|mod|gemspec|csproj|fsproj|sln|xcodeproj|plist|gradle\.kts)$',
+  # Well-known project files
+  '(^|/)(README|LICENSE|LICENCE|COPYING|NOTICE|AUTHORS|CHANGELOG|CONTRIBUTING|CODEOWNERS|SECURITY|Makefile|GNUmakefile|Dockerfile|Containerfile|Justfile|justfile|Rakefile|Gemfile|Procfile|Vagrantfile|Brewfile|Pipfile|Jenkinsfile|Tiltfile|BUILD|WORKSPACE)(\.[^/]*)?$',
+  '(^|/)\.(gitignore|gitattributes|gitmodules|gitkeep|keep|dockerignore|editorconfig|prettierrc|prettierignore|eslintrc|eslintignore|nvmrc|node-version|python-version|ruby-version|tool-versions|golangci\.yml|golangci\.yaml)$',
+]
+
 # Templates are named lists of RE2 regexes matched, unanchored, against the
 # repository-relative forward-slash path of each file.
 [templates]

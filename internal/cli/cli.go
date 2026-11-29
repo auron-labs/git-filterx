@@ -61,7 +61,7 @@ Configuration
     2. the config file
     3. environment variables (GIT_FILTER_DEFAULT_TEMPLATES, GIT_FILTER_RESTORE_ORIGIN,
        GIT_FILTER_BACKUP_DIR, GIT_FILTER_SKIP_DIRS,
-       GIT_FILTER_STRIP_COAUTHORS; GIT_FILTER_CONFIG selects the file)
+       GIT_FILTER_STRIP_COAUTHORS, GIT_FILTER_FIND_ALLOW; GIT_FILTER_CONFIG selects the file)
     4. command-line flags
   --template replaces the configured default templates for that invocation.
 
@@ -104,7 +104,7 @@ func NewRoot(env Env, version string) *cobra.Command {
 	pf.StringVarP(&a.dir, "directory", "C", ".", "run as if started in this directory")
 	pf.BoolVarP(&a.verbose, "verbose", "v", false, "log every git invocation to stderr")
 
-	root.AddCommand(a.scanCmd(), a.runCmd(), a.restoreCmd(), a.configCmd())
+	root.AddCommand(a.findCmd(), a.scanCmd(), a.runCmd(), a.restoreCmd(), a.configCmd())
 	return root
 }
 
@@ -196,6 +196,18 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 	if len(f.templates) > 0 {
 		names = f.templates
 	}
+	rules, err := templateRules(cfg, names)
+	if err != nil {
+		return nil, err
+	}
+	sel, err := selection.New(rules, f.includes, f.excludes, cfg.StripCoauthors)
+	if err != nil {
+		return nil, misuse(err)
+	}
+	return sel, nil
+}
+
+func templateRules(cfg *config.Config, names []string) ([]selection.Rule, error) {
 	var rules []selection.Rule
 	for _, name := range names {
 		canonical, regexes, err := cfg.TemplateRegexes(name)
@@ -206,11 +218,44 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 			rules = append(rules, selection.Rule{Template: canonical, Pattern: expr})
 		}
 	}
-	sel, err := selection.New(rules, f.includes, f.excludes, cfg.StripCoauthors)
-	if err != nil {
-		return nil, misuse(err)
+	return rules, nil
+}
+
+func (a *app) findCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "find",
+		Short: "List paths anywhere in history or the reflogs that may be unwanted",
+		Long: `find lists every path in history, including commits only the reflogs
+reach, that no find_allow regex matches or that any template matches, whether
+or not the template is active. Nothing is changed.`,
+		Args: usageArgs(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := a.loadConfig(cmd)
+			if err != nil {
+				return err
+			}
+			rules, err := templateRules(cfg, cfg.TemplateNames())
+			if err != nil {
+				return err
+			}
+			f, err := selection.NewFinder(rules, cfg.FindAllow)
+			if err != nil {
+				return misuse(err)
+			}
+			g, err := git.Open(cmd.Context(), a.dir, a.logger())
+			if err != nil {
+				return failure(err)
+			}
+			done := a.step("Searching history")
+			report, err := rewrite.Analyze(cmd.Context(), g, f, "--reflog")
+			done()
+			if err != nil {
+				return failure(fmt.Errorf("searching history: %w", err))
+			}
+			writeFindReport(a.env.Stdout, f, report)
+			return nil
+		},
 	}
-	return sel, nil
 }
 
 func (a *app) scanCmd() *cobra.Command {

@@ -33,6 +33,7 @@ const (
 	keyBackupDir        = "backup_dir"
 	keySkipDirs         = "skip_dirs"
 	keyStripCoauthors   = "strip_coauthors"
+	keyFindAllow        = "find_allow"
 )
 
 // Override keys accepted by Load.
@@ -48,6 +49,7 @@ type Config struct {
 	BackupDir        string              `mapstructure:"backup_dir"`
 	SkipDirs         []string            `mapstructure:"skip_dirs"`
 	StripCoauthors   []string            `mapstructure:"strip_coauthors"`
+	FindAllow        []string            `mapstructure:"find_allow"`
 	Templates        map[string][]string `mapstructure:"templates"`
 }
 
@@ -97,7 +99,7 @@ func Load(path string, explicit bool, getenv func(string) string, overrides map[
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
-	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs, keyStripCoauthors} {
+	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs, keyStripCoauthors, keyFindAllow} {
 		v.SetDefault(key, defaults.Get(key))
 	}
 
@@ -130,7 +132,7 @@ func read(data []byte) (*viper.Viper, error) {
 }
 
 func applyEnv(v *viper.Viper, getenv func(string) string) error {
-	for _, key := range []string{keyDefaultTemplates, keySkipDirs, keyStripCoauthors} {
+	for _, key := range []string{keyDefaultTemplates, keySkipDirs, keyStripCoauthors, keyFindAllow} {
 		if val := getenv(EnvPrefix + strings.ToUpper(key)); val != "" {
 			v.Set(key, splitList(val))
 		}
@@ -167,9 +169,11 @@ func (c *Config) validate() error {
 			}
 		}
 	}
-	for _, expr := range c.StripCoauthors {
-		if _, err := regexp.Compile(expr); err != nil {
-			return fmt.Errorf("strip_coauthors: invalid regex %q: %w", expr, err)
+	for key, list := range map[string][]string{keyStripCoauthors: c.StripCoauthors, keyFindAllow: c.FindAllow} {
+		for _, expr := range list {
+			if _, err := regexp.Compile(expr); err != nil {
+				return fmt.Errorf("%s: invalid regex %q: %w", key, expr, err)
+			}
 		}
 	}
 	for _, name := range c.DefaultTemplates {
