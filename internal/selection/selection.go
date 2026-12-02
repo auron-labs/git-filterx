@@ -5,11 +5,15 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
 )
 
-// Rule is one selecting pattern: a regex from the named template, or an
+// GlobPrefix marks a template entry as a glob; unprefixed entries are regexes.
+const GlobPrefix = "glob:"
+
+// Rule is one selecting pattern: an entry of the named template, or an
 // include glob when Template is empty.
 type Rule struct {
 	Template string
@@ -31,12 +35,39 @@ var coauthorTrailer = regexp.MustCompile(`(?i)^co-authored-by:[ \t]*(.*)$`)
 // It also selects Co-authored-by trailers whose value matches a pattern.
 type Selector struct {
 	rules     []Rule
-	regexes   []*regexp.Regexp // parallel to rules; nil for an include glob
+	matchers  []matcher // parallel to rules
 	excludes  []string
 	coauthors []*regexp.Regexp
 }
 
-// New validates and compiles template regexes, include globs, exclude globs
+// matcher is a compiled rule: glob applies when re is nil.
+type matcher struct {
+	re   *regexp.Regexp
+	glob string
+}
+
+func compileTemplatePattern(p string) (matcher, error) {
+	if glob, ok := strings.CutPrefix(p, GlobPrefix); ok {
+		if !doublestar.ValidatePattern(glob) {
+			return matcher{}, fmt.Errorf("invalid glob %q", p)
+		}
+		return matcher{glob: glob}, nil
+	}
+	re, err := regexp.Compile(p)
+	if err != nil {
+		return matcher{}, fmt.Errorf("invalid regex %q: %w", p, err)
+	}
+	return matcher{re: re}, nil
+}
+
+// ValidateTemplatePattern reports whether a template entry compiles. Errors
+// name the entry.
+func ValidateTemplatePattern(p string) error {
+	_, err := compileTemplatePattern(p)
+	return err
+}
+
+// New validates and compiles template entries, include globs, exclude globs
 // and co-author regexes. Errors name the offending entry.
 func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, error) {
 	s := &Selector{excludes: excludes}
@@ -48,19 +79,19 @@ func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, e
 		s.coauthors = append(s.coauthors, re)
 	}
 	for _, r := range templates {
-		re, err := regexp.Compile(r.Pattern)
+		m, err := compileTemplatePattern(r.Pattern)
 		if err != nil {
-			return nil, fmt.Errorf("invalid regex %q: %w", r.Pattern, err)
+			return nil, err
 		}
 		s.rules = append(s.rules, r)
-		s.regexes = append(s.regexes, re)
+		s.matchers = append(s.matchers, m)
 	}
 	for _, g := range includes {
 		if !doublestar.ValidatePattern(g) {
 			return nil, fmt.Errorf("invalid include glob %q", g)
 		}
 		s.rules = append(s.rules, Rule{Pattern: g})
-		s.regexes = append(s.regexes, nil)
+		s.matchers = append(s.matchers, matcher{glob: g})
 	}
 	for _, g := range excludes {
 		if !doublestar.ValidatePattern(g) {
@@ -152,14 +183,15 @@ func (s *Selector) excluded(path string) bool {
 }
 
 func (s *Selector) matches(i int, path string) bool {
-	if re := s.regexes[i]; re != nil {
-		return re.MatchString(path)
+	m := s.matchers[i]
+	if m.re != nil {
+		return m.re.MatchString(path)
 	}
-	ok, _ := doublestar.Match(s.rules[i].Pattern, path)
+	ok, _ := doublestar.Match(m.glob, path)
 	return ok
 }
 
-// Finder selects, for review, every path a template regex matches (secrets can
+// Finder selects, for review, every path a template entry matches (secrets can
 // hide behind ordinary extensions) and every path no allow regex matches.
 type Finder struct {
 	*Selector

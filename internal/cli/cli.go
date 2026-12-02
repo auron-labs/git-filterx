@@ -66,8 +66,9 @@ Configuration
   --template replaces the configured default templates for that invocation.
 
 Selection
-  A path is selected when it matches an active template regex or an --include
-  glob, and does not match any --exclude glob. Exclusion always wins.`
+  A path is selected when it matches an active template entry or an --include
+  glob, and does not match any --exclude glob. Exclusion always wins. Template
+  entries are regexes, or globs when prefixed with "glob:".`
 
 // NewRoot builds the command tree.
 func NewRoot(env Env, version string) *cobra.Command {
@@ -210,12 +211,12 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 func templateRules(cfg *config.Config, names []string) ([]selection.Rule, error) {
 	var rules []selection.Rule
 	for _, name := range names {
-		canonical, regexes, err := cfg.TemplateRegexes(name)
+		canonical, patterns, err := cfg.TemplatePatterns(name)
 		if err != nil {
 			return nil, misuse(err)
 		}
-		for _, expr := range regexes {
-			rules = append(rules, selection.Rule{Template: canonical, Pattern: expr})
+		for _, p := range patterns {
+			rules = append(rules, selection.Rule{Template: canonical, Pattern: p})
 		}
 	}
 	return rules, nil

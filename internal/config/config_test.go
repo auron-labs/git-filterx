@@ -82,6 +82,7 @@ func TestConfigErrors(t *testing.T) {
 		"unknown key":      {"bogus_key = 1\n", "bogus_key"},
 		"invalid regex":    {"[templates]\nbad = ['(']\n", `"("`},
 		"unknown template": {"default_templates = ['nope']\n", `"nope"`},
+		"invalid glob":     {"[templates]\nbad = ['glob:[a']\n", `"glob:[a"`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -40,6 +40,27 @@ func TestSelectionPrecedence(t *testing.T) {
 	})
 }
 
+func TestTemplateGlobAndRegex(t *testing.T) {
+	s, err := selection.New([]selection.Rule{
+		{Template: "keys", Pattern: `(^|/)id_rsa$`},
+		{Template: "keys", Pattern: "glob:*.pem"},
+		{Template: "keys", Pattern: "glob:**/*.key"},
+	}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		"home/id_rsa": true,
+		"a.pem":       true,
+		"dir/a.pem":   false,
+		"dir/a.key":   true,
+	} {
+		if got := s.Match(path); got != want {
+			t.Errorf("Match(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
 func TestNoTemplateActive(t *testing.T) {
 	s, err := selection.New(nil, nil, []string{"x"}, nil)
 	if err != nil {
@@ -58,6 +79,10 @@ func TestConfigErrors(t *testing.T) {
 	_, err = selection.New(nil, []string{"[a"}, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"[a"`) {
 		t.Errorf("bad glob error should name the entry, got %v", err)
+	}
+	_, err = selection.New([]selection.Rule{{Template: "t", Pattern: "glob:[a"}}, nil, nil, nil)
+	if err == nil || !strings.Contains(err.Error(), `"glob:[a"`) {
+		t.Errorf("bad template glob error should name the entry, got %v", err)
 	}
 }
 

@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+
+	"github.com/aaronflorey/git-filter/internal/selection"
 )
 
 // Default is the embedded configuration used when no config file exists.
@@ -173,8 +175,8 @@ func splitList(s string) []string {
 func (c *Config) validate() error {
 	for _, name := range c.TemplateNames() {
 		for _, expr := range c.Templates[name] {
-			if _, err := regexp.Compile(expr); err != nil {
-				return fmt.Errorf("template %q: invalid regex %q: %w", name, expr, err)
+			if err := selection.ValidateTemplatePattern(expr); err != nil {
+				return fmt.Errorf("template %q: %w", name, err)
 			}
 		}
 	}
@@ -203,16 +205,16 @@ func (c *Config) TemplateNames() []string {
 	return names
 }
 
-// TemplateRegexes returns the regexes of the named template under its
+// TemplatePatterns returns the entries of the named template under its
 // canonical name. Names are case-insensitive because the config reader
 // lowercases table keys.
-func (c *Config) TemplateRegexes(name string) (canonical string, regexes []string, err error) {
+func (c *Config) TemplatePatterns(name string) (canonical string, patterns []string, err error) {
 	canonical = strings.ToLower(name)
-	regexes, ok := c.Templates[canonical]
+	patterns, ok := c.Templates[canonical]
 	if !ok {
 		return "", nil, fmt.Errorf("unknown template %q", name)
 	}
-	return canonical, regexes, nil
+	return canonical, patterns, nil
 }
 
 // Init writes the embedded default config to path, creating parent

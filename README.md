@@ -8,7 +8,7 @@ Config file: `$XDG_CONFIG_HOME/git-filter/config.toml` (default `~/.config`). `g
 
 Precedence, lowest to highest: built-in defaults, config file, `GIT_FILTER_*` environment variables, flags. With no config file the built-in templates are available but none is active.
 
-Paths are selected when they match an active template regex or an `--include` glob and do not match an `--exclude` glob. `--template` replaces the configured default templates.
+Paths are selected when they match an active template entry or an `--include` glob and do not match an `--exclude` glob. `--template` replaces the configured default templates. Template entries are RE2 regexes (unanchored), or globs when prefixed with `glob:`, with the same semantics as `--include` (anchored at the repository root; `*` does not cross `/`, `**` does).
 
 `strip_coauthors` lists RE2 regexes matched against the value (`Name <email>`) of each `Co-authored-by:` trailer; matching trailers are removed from every commit message whenever `run` executes, alone or alongside path removal.
 

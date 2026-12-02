@@ -43,8 +43,11 @@ find_allow = [
   '(^|/)\.(gitignore|gitattributes|gitmodules|gitkeep|keep|dockerignore|editorconfig|prettierrc|prettierignore|eslintrc|eslintignore|nvmrc|node-version|python-version|ruby-version|tool-versions|golangci\.yml|golangci\.yaml)$',
 ]
 
-# Templates are named lists of RE2 regexes matched, unanchored, against the
-# repository-relative forward-slash path of each file.
+# Templates are named lists of patterns matched against the repository-relative
+# forward-slash path of each file. An entry is an RE2 regex, matched unanchored,
+# or, when prefixed with "glob:", a glob anchored at the repository root where
+# * does not cross / and ** does. Example:
+#   keys = ['(^|/)id_rsa$', 'glob:**/*.pem']
 [templates]
 dotenv = ['(^|/)\.env(\..+)?$']
 private-keys = [
