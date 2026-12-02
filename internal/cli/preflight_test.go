@@ -107,7 +107,7 @@ func TestPreflightBackupDirInsideRepository(t *testing.T) {
 	env := map[string]string{"XDG_CONFIG_HOME": t.TempDir()}
 	for _, bd := range []string{filepath.Join(dir, "backups"), dir} {
 		_, err := execute(t, env, "run", "-C", dir, "--include", "**/*.env", "--backup-dir", bd)
-		if exit.CodeOf(err) != exit.Preflight || !strings.Contains(err.Error(), "backup directory is inside") {
+		if exit.CodeOf(err) != exit.Preflight || !strings.Contains(err.Error(), "backup directory "+bd+" is inside") {
 			t.Errorf("backup dir %s: %v", bd, err)
 		}
 	}

@@ -152,12 +152,12 @@ func Check(ctx context.Context, g *git.Git, opts Options) ([]Condition, error) {
 	}
 
 	if opts.BackupDir != "" {
-		inside, err := insideRepo(g.Dir, opts.BackupDir)
+		abs, err := filepath.Abs(opts.BackupDir)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("backup directory: %w", err)
 		}
-		if inside {
-			out = append(out, Condition{Message: "the backup directory is inside the repository; choose one outside it with --backup-dir"})
+		if insideRepo(g.Dir, abs) {
+			out = append(out, Condition{Message: fmt.Sprintf("the backup directory %s is inside the repository; choose one outside it with --backup-dir", abs)})
 		}
 	}
 	return out, nil
@@ -241,17 +241,14 @@ func fsckFindings(stderr string, stdout []byte) string {
 	return "\n    " + strings.Join(lines, "\n    ")
 }
 
-// insideRepo reports whether dir is the repository root or beneath it.
-func insideRepo(root, dir string) (bool, error) {
-	abs, err := filepath.Abs(dir)
+// insideRepo reports whether the absolute path dir is the repository root or
+// beneath it.
+func insideRepo(root, dir string) bool {
+	rel, err := filepath.Rel(resolve(root), resolve(dir))
 	if err != nil {
-		return false, fmt.Errorf("backup directory: %w", err)
+		return false // different roots cannot be nested
 	}
-	rel, err := filepath.Rel(resolve(root), resolve(abs))
-	if err != nil {
-		return false, nil //nolint:nilerr // different roots cannot be nested
-	}
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))), nil
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
 // resolve follows symlinks through the deepest existing ancestor, so a backup

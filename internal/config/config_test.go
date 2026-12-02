@@ -54,6 +54,29 @@ restore_origin = false
 	}
 }
 
+func TestBackupDirExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	p := write(t, `backup_dir = "~/from-file"`)
+	for _, tc := range []struct {
+		name      string
+		getenv    func(string) string
+		overrides map[string]any
+		want      string
+	}{
+		{"file", env(nil), nil, filepath.Join(home, "from-file")},
+		{"env", env(map[string]string{"GIT_FILTER_BACKUP_DIR": "~/from-env"}), nil, filepath.Join(home, "from-env")},
+		{"flag", env(nil), map[string]any{config.OverrideBackupDir: "~/from-flag"}, filepath.Join(home, "from-flag")},
+		{"bare", env(nil), map[string]any{config.OverrideBackupDir: "~"}, home},
+		{"user form untouched", env(nil), map[string]any{config.OverrideBackupDir: "~other/x"}, "~other/x"},
+	} {
+		cfg, err := config.Load(p, true, tc.getenv, tc.overrides)
+		if err != nil || cfg.BackupDir != tc.want {
+			t.Errorf("%s: got %q, %v; want %q", tc.name, cfg.BackupDir, err, tc.want)
+		}
+	}
+}
+
 func TestConfigErrors(t *testing.T) {
 	cases := map[string]struct{ content, want string }{
 		"unknown key":      {"bogus_key = 1\n", "bogus_key"},

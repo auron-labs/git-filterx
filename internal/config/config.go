@@ -114,6 +114,15 @@ func Load(path string, explicit bool, getenv func(string) string, overrides map[
 	if err := v.UnmarshalExact(&cfg); err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
+	// Shells leave ~ alone after = (--backup-dir=~/x), and TOML and
+	// environment values are never expanded.
+	if cfg.BackupDir == "~" || strings.HasPrefix(cfg.BackupDir, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("backup_dir: locate home directory: %w", err)
+		}
+		cfg.BackupDir = filepath.Join(home, cfg.BackupDir[1:])
+	}
 	if err := cfg.validate(); err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
