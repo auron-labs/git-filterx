@@ -15,12 +15,14 @@ import (
 
 // ExportArgs are the fixed git fast-export options the engine relies on: blobs
 // are referenced by id rather than streamed, and rename/copy detection is off
-// so the stream only carries modify and delete operations.
+// so the stream only carries modify and delete operations. Commits a range
+// leaves out are referenced by id rather than dropped as parents.
 func ExportArgs(v git.Version) []string {
 	args := []string{
 		"fast-export", "--all", "--no-data", "--no-renames", "--show-original-ids",
 		"--use-done-feature", "--reencode=no",
 		"--signed-tags=strip", "--tag-of-filtered-object=rewrite",
+		"--reference-excluded-parents",
 	}
 	if v.AtLeast(git.Version{Major: 2, Minor: 50}) {
 		args = append(args, "--signed-commits=strip")
@@ -60,14 +62,14 @@ type Matcher interface {
 
 // Analyze streams the repository's history through the selection predicate
 // without changing anything. extra is appended to the export arguments, such
-// as "--reflog" to include commits only the reflogs reach.
+// as "--reflog" to include commits only the reflogs reach, or a Range.
 func Analyze(ctx context.Context, g *git.Git, sel Matcher, extra ...string) (*Report, error) {
 	proc, err := g.Start(ctx, append(ExportArgs(g.Version), extra...)...)
 	if err != nil {
 		return nil, fmt.Errorf("starting export: %w", err)
 	}
-	a := newAnalysis(sel)
-	if err := a.consume(NewParser(proc.Stdout)); err != nil {
+	a := newAnalysis(g, sel)
+	if err := a.consume(ctx, NewParser(proc.Stdout)); err != nil {
 		if errors.Is(err, ErrTruncated) {
 			if werr := proc.Wait(); werr != nil {
 				return nil, fmt.Errorf("export failed: %w", werr)
@@ -88,6 +90,7 @@ type pathInfo struct {
 }
 
 type analysis struct {
+	g   *git.Git
 	sel Matcher
 
 	affected   map[string]bool   // commit mark -> touches or descends from a selected change
@@ -99,8 +102,9 @@ type analysis struct {
 	intern map[string]string
 }
 
-func newAnalysis(sel Matcher) *analysis {
+func newAnalysis(g *git.Git, sel Matcher) *analysis {
 	return &analysis{
+		g:        g,
 		sel:      sel,
 		affected: map[string]bool{},
 		tips:     map[string]string{},
@@ -110,14 +114,16 @@ func newAnalysis(sel Matcher) *analysis {
 	}
 }
 
+// resolve checks a commit reference: a mark this stream defined, or the id of
+// a commit outside the exported range.
 func (a *analysis) resolve(ref string) (string, error) {
-	if _, ok := a.affected[ref]; !ok {
+	if _, ok := a.affected[ref]; !ok && isMark(ref) {
 		return "", fmt.Errorf("unsupported construct in export stream: reference to unknown commit %q", ref)
 	}
 	return ref, nil
 }
 
-func (a *analysis) consume(p *Parser) error {
+func (a *analysis) consume(ctx context.Context, p *Parser) error {
 	for {
 		ev, err := p.Next()
 		if err != nil {
@@ -127,7 +133,7 @@ func (a *analysis) consume(p *Parser) error {
 		case Done:
 			return nil
 		case *Commit:
-			if err := a.commit(e); err != nil {
+			if err := a.commit(ctx, e); err != nil {
 				return err
 			}
 		case *Reset:
@@ -150,7 +156,7 @@ func (a *analysis) consume(p *Parser) error {
 	}
 }
 
-func (a *analysis) commit(c *Commit) error {
+func (a *analysis) commit(ctx context.Context, c *Commit) error {
 	var parents []string
 	if c.From != "" {
 		parents = append(parents, c.From)
@@ -174,15 +180,34 @@ func (a *analysis) commit(c *Commit) error {
 	}
 
 	touched := map[string]bool{}
+	touch := func(path string) *pathInfo {
+		affected = true
+		touched[path] = true
+		info := a.selected[path]
+		if info == nil {
+			info = &pathInfo{blobs: map[string]struct{}{}}
+			a.selected[a.internPath(path)] = info
+		}
+		return info
+	}
+	// Over a parent outside the range that holds selected paths, what counts
+	// is what the commit's own tree still holds: deleting an inherited path
+	// already leaves the commit clean. The inherited content itself stays in
+	// the history left alone.
+	var dirtyBase bool
+	if len(parents) > 0 && !isMark(parents[0]) {
+		var left []string
+		var err error
+		if dirtyBase, left, err = boundary(ctx, a.g, a.sel.Match, parents[0], c.Changes); err != nil {
+			return err
+		}
+		for _, p := range left {
+			touch(p)
+		}
+	}
 	for _, ch := range c.Changes {
-		if a.sel.Match(ch.Path) {
-			affected = true
-			touched[ch.Path] = true
-			info := a.selected[ch.Path]
-			if info == nil {
-				info = &pathInfo{blobs: map[string]struct{}{}}
-				a.selected[a.internPath(ch.Path)] = info
-			}
+		if a.sel.Match(ch.Path) && (!dirtyBase || ch.Op != 'D') {
+			info := touch(ch.Path)
 			if ch.Op == 'M' && ch.Mode != "160000" {
 				info.blobs[ch.Blob] = struct{}{}
 			}
@@ -202,6 +227,9 @@ func (a *analysis) commit(c *Commit) error {
 	a.tips[c.Ref] = c.Mark
 	return nil
 }
+
+// isMark tells a mark defined in the stream from the id of an excluded commit.
+func isMark(ref string) bool { return strings.HasPrefix(ref, ":") }
 
 func (a *analysis) internPath(p string) string {
 	if s, ok := a.intern[p]; ok {

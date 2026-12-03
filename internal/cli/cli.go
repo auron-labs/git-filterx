@@ -38,6 +38,11 @@ type selectionFlags struct {
 	excludes  []string
 }
 
+type rangeFlags struct {
+	since string
+	local bool
+}
+
 type app struct {
 	env        Env
 	configPath string
@@ -152,6 +157,20 @@ func addSelectionFlags(cmd *cobra.Command, f *selectionFlags, a *app) {
 	_ = cmd.RegisterFlagCompletionFunc("template", a.completeTemplates)
 }
 
+func addRangeFlags(cmd *cobra.Command, f *rangeFlags) {
+	fl := cmd.Flags()
+	fl.StringVar(&f.since, "since", "", "only consider commits after this commit, or since this date")
+	fl.BoolVar(&f.local, "local", false, "only consider commits no remote-tracking branch contains")
+}
+
+func (f rangeFlags) resolve(cmd *cobra.Command, g *git.Git) ([]string, error) {
+	rng, err := rewrite.Range(cmd.Context(), g, f.since, f.local)
+	if err != nil {
+		return nil, failure(err)
+	}
+	return rng, nil
+}
+
 func (a *app) completeTemplates(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	cfg, err := a.loadConfig(cmd)
 	if err != nil {
@@ -223,7 +242,8 @@ func templateRules(cfg *config.Config, names []string) ([]selection.Rule, error)
 }
 
 func (a *app) findCmd() *cobra.Command {
-	return &cobra.Command{
+	var rf rangeFlags
+	cmd := &cobra.Command{
 		Use:   "find",
 		Short: "List paths anywhere in history or the reflogs that may be unwanted",
 		Long: `find lists every path in history, including commits only the reflogs
@@ -247,8 +267,12 @@ or not the template is active. Nothing is changed.`,
 			if err != nil {
 				return failure(err)
 			}
+			rng, err := rf.resolve(cmd, g)
+			if err != nil {
+				return err
+			}
 			done := a.step("Searching history")
-			report, err := rewrite.Analyze(cmd.Context(), g, f, "--reflog")
+			report, err := rewrite.Analyze(cmd.Context(), g, f, append([]string{"--reflog"}, rng...)...)
 			done()
 			if err != nil {
 				return failure(fmt.Errorf("searching history: %w", err))
@@ -257,10 +281,13 @@ or not the template is active. Nothing is changed.`,
 			return nil
 		},
 	}
+	addRangeFlags(cmd, &rf)
+	return cmd
 }
 
 func (a *app) scanCmd() *cobra.Command {
 	var f selectionFlags
+	var rf rangeFlags
 	cmd := &cobra.Command{
 		Use:   "scan",
 		Short: "Preview what would be removed without changing anything",
@@ -282,8 +309,12 @@ func (a *app) scanCmd() *cobra.Command {
 			if err != nil {
 				return failure(err)
 			}
+			rng, err := rf.resolve(cmd, g)
+			if err != nil {
+				return err
+			}
 			done := a.step("Analysing history")
-			report, err := rewrite.Analyze(cmd.Context(), g, sel)
+			report, err := rewrite.Analyze(cmd.Context(), g, sel, rng...)
 			done()
 			if err != nil {
 				return failure(fmt.Errorf("analysing history: %w", err))
@@ -298,11 +329,13 @@ func (a *app) scanCmd() *cobra.Command {
 		},
 	}
 	addSelectionFlags(cmd, &f, a)
+	addRangeFlags(cmd, &rf)
 	return cmd
 }
 
 func (a *app) runCmd() *cobra.Command {
 	var f selectionFlags
+	var rf rangeFlags
 	var yes, keep bool
 	cmd := &cobra.Command{
 		Use:   "run",
@@ -339,10 +372,15 @@ func (a *app) runCmd() *cobra.Command {
 			if len(conds) > 0 {
 				return refusal(conds)
 			}
-			return a.purge(cmd, cfg, sel, g, backupDir, yes, keep)
+			rng, err := rf.resolve(cmd, g)
+			if err != nil {
+				return err
+			}
+			return a.purge(cmd, cfg, sel, g, rng, backupDir, yes, keep)
 		},
 	}
 	addSelectionFlags(cmd, &f, a)
+	addRangeFlags(cmd, &rf)
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	cmd.Flags().BoolVar(&keep, "keep", false, "leave removed files in the working tree and hide them via the local exclude file")
 	cmd.Flags().String("backup-dir", "", "directory to store the backup in")

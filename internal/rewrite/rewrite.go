@@ -50,6 +50,8 @@ type node struct {
 	// commit and all its ancestors are gone.
 	repl   string
 	pruned bool
+	// excluded marks a commit outside the exported range; it keeps its id.
+	excluded bool
 }
 
 type tagOutcome struct {
@@ -80,8 +82,9 @@ type rewriter struct {
 
 // Rewrite streams the repository's history through the selection predicate
 // and into git fast-import, then moves every ref to its rewritten target in
-// one transaction. Refs are untouched unless the whole import succeeds.
-func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector) (*Result, error) {
+// one transaction. Refs are untouched unless the whole import succeeds. rng,
+// from Range, limits the rewrite to part of the history.
+func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector, rng []string) (*Result, error) {
 	gitDir, err := g.GitDir(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("locating git directory: %w", err)
@@ -99,7 +102,7 @@ func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector) (*Result,
 		tips: map[string]string{}, nodes: map[string]*node{}, byOID: map[string]*node{},
 		tags: map[string]*tagOutcome{},
 	}
-	if err := w.run(ctx, marksPath); err != nil {
+	if err := w.run(ctx, marksPath, rng); err != nil {
 		return nil, err
 	}
 	marks, err := readMarks(marksPath)
@@ -117,8 +120,8 @@ func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector) (*Result,
 	return &w.res, nil
 }
 
-func (w *rewriter) run(ctx context.Context, marksPath string) error {
-	exp, err := w.g.Start(ctx, ExportArgs(w.g.Version)...)
+func (w *rewriter) run(ctx context.Context, marksPath string, rng []string) error {
+	exp, err := w.g.Start(ctx, append(ExportArgs(w.g.Version), rng...)...)
 	if err != nil {
 		return fmt.Errorf("starting export: %w", err)
 	}
@@ -186,11 +189,16 @@ func (w *rewriter) stream(ctx context.Context, in io.Reader) error {
 }
 
 func (w *rewriter) lookup(mark string) (*node, error) {
-	n, ok := w.nodes[mark]
-	if !ok {
-		return nil, fmt.Errorf("unsupported construct in export stream: reference to unknown commit %q", mark)
+	if n, ok := w.nodes[mark]; ok {
+		return n, nil
 	}
-	return n, nil
+	if !isMark(mark) {
+		n := &node{oid: mark, repl: mark, excluded: true}
+		w.nodes[mark] = n
+		w.byOID[mark] = n
+		return n, nil
+	}
+	return nil, fmt.Errorf("unsupported construct in export stream: reference to unknown commit %q", mark)
 }
 
 func (w *rewriter) reset(r *Reset) error {
@@ -233,6 +241,23 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 		}
 	}
 	affected := len(kept) < len(c.Changes)
+	// A first parent outside the range that holds selected paths passes them
+	// on, so a commit still holding any is written with its whole filtered
+	// tree, and is never pruned onto that parent.
+	var dirtyBase bool
+	if len(parents) > 0 && parents[0].excluded {
+		if w.g == nil {
+			return errors.New("unsupported construct in export stream: commit whose parent is outside the range")
+		}
+		var left []string
+		var err error
+		if dirtyBase, left, err = boundary(ctx, w.g, w.match, parents[0].oid, c.Changes); err != nil {
+			return err
+		}
+		if dirtyBase {
+			affected = len(left) > 0
+		}
+	}
 	if w.strip != nil {
 		var stripped bool
 		if c.Message, stripped = w.strip(c.Message); stripped {
@@ -264,13 +289,13 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 	}
 	// The commit's changes are relative to its first parent. When that parent
 	// is gone entirely the full filtered tree has to be written instead.
-	firstGone := len(parents) > 0 && parents[0].repl == ""
+	fullTree := dirtyBase || len(parents) > 0 && parents[0].repl == ""
 	merge := len(parents) > 1
 	var prune bool
 	if merge {
-		prune = len(np) <= 1 && len(kept) == 0 && !firstGone
+		prune = len(np) <= 1 && len(kept) == 0 && !fullTree
 	} else {
-		prune = len(c.Changes) > 0 && len(kept) == 0
+		prune = len(c.Changes) > 0 && len(kept) == 0 && !dirtyBase
 	}
 	if prune {
 		n.pruned = true
@@ -283,7 +308,7 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 
 	n.repl = c.Mark
 	w.res.Recreated++
-	return w.emitCommit(ctx, c, np, kept, firstGone)
+	return w.emitCommit(ctx, c, np, kept, fullTree)
 }
 
 func (w *rewriter) emitCommit(ctx context.Context, c *Commit, parents []string, kept []Change, fullTree bool) error {
@@ -335,7 +360,52 @@ func (w *rewriter) filteredTree(ctx context.Context, commit string) ([]treeEntry
 	if w.g == nil {
 		return nil, errors.New("unsupported construct in export stream: commit whose parent has no surviving history")
 	}
-	out, err := w.g.Run(ctx, "ls-tree", "-r", "-z", "--full-tree", commit)
+	all, err := lsTree(ctx, w.g, commit)
+	if err != nil {
+		return nil, err
+	}
+	var entries []treeEntry
+	for _, e := range all {
+		if !w.match(e.path) {
+			entries = append(entries, e)
+		}
+	}
+	return entries, nil
+}
+
+// boundary inspects a commit whose first parent is outside the exported range.
+// dirty reports whether that parent holds selected paths; left lists those the
+// commit's own tree still holds after its changes.
+func boundary(ctx context.Context, g *git.Git, match func(string) bool, parent string, changes []Change) (dirty bool, left []string, err error) {
+	entries, err := lsTree(ctx, g, parent)
+	if err != nil {
+		return false, nil, err
+	}
+	held := map[string]bool{}
+	for _, e := range entries {
+		if match(e.path) {
+			held[e.path] = true
+		}
+	}
+	if len(held) == 0 {
+		return false, nil, nil
+	}
+	for _, ch := range changes {
+		if match(ch.Path) {
+			held[ch.Path] = ch.Op != 'D'
+		}
+	}
+	for p, ok := range held {
+		if ok {
+			left = append(left, p)
+		}
+	}
+	return true, left, nil
+}
+
+// lsTree lists every file in a commit's tree.
+func lsTree(ctx context.Context, g *git.Git, commit string) ([]treeEntry, error) {
+	out, err := g.Run(ctx, "ls-tree", "-r", "-z", "--full-tree", commit)
 	if err != nil {
 		return nil, fmt.Errorf("reading tree of %s: %w", commit, err)
 	}
@@ -349,9 +419,7 @@ func (w *rewriter) filteredTree(ctx context.Context, commit string) ([]treeEntry
 		if !ok || len(f) != 3 {
 			return nil, fmt.Errorf("unexpected ls-tree output %q", rec)
 		}
-		if !w.match(path) {
-			entries = append(entries, treeEntry{f[0], f[2], path})
-		}
+		entries = append(entries, treeEntry{f[0], f[2], path})
 	}
 	return entries, nil
 }

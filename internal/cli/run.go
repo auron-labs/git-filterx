@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -19,12 +20,12 @@ import (
 // purge is the body of `run` once preflight has passed: analyse, confirm,
 // back up, rewrite and finalise. Nothing is changed before the backup is
 // verified, and a run that selects nothing changes nothing.
-func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selector, g *git.Git, backupDir string, yes, keep bool) error {
+func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selector, g *git.Git, rng []string, backupDir string, yes, keep bool) error {
 	ctx := cmd.Context()
 	out := a.env.Stdout
 
 	done := a.step("Analysing history")
-	report, err := rewrite.Analyze(ctx, g, sel)
+	report, err := rewrite.Analyze(ctx, g, sel, rng...)
 	done()
 	if err != nil {
 		return failure(fmt.Errorf("analysing history: %w", err))
@@ -72,7 +73,7 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 
 	restore := fmt.Sprintf("`git filter restore` puts the backup at %s back", b.Path)
 	done = a.step("Rewriting history")
-	res, err := rewrite.Rewrite(ctx, g, sel)
+	res, err := rewrite.Rewrite(ctx, g, sel, rng)
 	done()
 	if err != nil {
 		if errors.Is(err, rewrite.ErrRefsChanged) {
@@ -92,6 +93,13 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 	toDelete := remove
 	if keep {
 		toDelete = nil
+	} else if len(rng) > 0 {
+		// HEAD outside the range still tracks its selected files; keep those.
+		still, err := rewrite.SelectedTracked(ctx, g, sel)
+		if err != nil {
+			return failure(fmt.Errorf("listing tracked files failed; %s: %w", restore, err))
+		}
+		toDelete = slices.DeleteFunc(toDelete, func(p string) bool { return slices.Contains(still, p) })
 	}
 	done = a.step("Discarding reflogs and unreachable objects")
 	err = rewrite.Finalize(ctx, g, toDelete)
@@ -100,7 +108,7 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 		return failure(fmt.Errorf("finalising failed; %s: %w", restore, err))
 	}
 	done = a.step("Verifying the result")
-	err = rewrite.Verify(ctx, g, sel, report.Orphaned)
+	err = rewrite.Verify(ctx, g, sel, rng, report.Orphaned)
 	done()
 	if err != nil {
 		return &exit.Error{Code: exit.VerificationFailed, Err: fmt.Errorf("verification failed, the repository was changed; %s: %w", restore, err)}
