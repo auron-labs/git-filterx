@@ -1,10 +1,17 @@
 [tools]
+"aqua:loeffel-io/ls-lint" = "2.3.2"
 betterleaks = "1.10.1"
-go = "1.27.4"
-golangci-lint = "2.15.0"
-hk = "2.13.0"
-"npm:@ls-lint/ls-lint" = "2.3.2"
+go = "1.27.5"
+golangci-lint = "2.16.0"
+hk = "2.16.0"
 pkl = "0.33.1"
+tombi = "1.12.0"
+zizmor = "1.33.1"
 
 [env]
 BETTERLEAKS_CONFIG = "{{ config_root }}/.betterleaks.toml"
+
+[tasks.build]
+run = [
+	
+]

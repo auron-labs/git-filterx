@@ -25,6 +25,9 @@ func Verify(ctx context.Context, g *git.Git, sel *selection.Selector, rng, orpha
 	if report.Coauthored > 0 {
 		return fmt.Errorf("%d commits still carry a selected co-author trailer", report.Coauthored)
 	}
+	if report.AuthorsReplaced > 0 {
+		return fmt.Errorf("%d commits still have an author identity to replace", report.AuthorsReplaced)
+	}
 
 	if len(orphaned) > 0 && len(rng) == 0 {
 		out, err := g.RunInput(ctx, strings.NewReader(strings.Join(orphaned, "\n")+"\n"), "cat-file", "--batch-check=%(objectname) %(objecttype)")

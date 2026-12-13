@@ -35,6 +35,7 @@ const (
 	keyBackupDir        = "backup_dir"
 	keySkipDirs         = "skip_dirs"
 	keyStripCoauthors   = "strip_coauthors"
+	keyReplaceAuthors   = "replace_authors"
 	keyFindAllow        = "find_allow"
 )
 
@@ -46,13 +47,14 @@ const (
 
 // Config is the validated configuration.
 type Config struct {
-	DefaultTemplates []string            `mapstructure:"default_templates"`
-	RestoreOrigin    bool                `mapstructure:"restore_origin"`
-	BackupDir        string              `mapstructure:"backup_dir"`
-	SkipDirs         []string            `mapstructure:"skip_dirs"`
-	StripCoauthors   []string            `mapstructure:"strip_coauthors"`
-	FindAllow        []string            `mapstructure:"find_allow"`
-	Templates        map[string][]string `mapstructure:"templates"`
+	DefaultTemplates []string                      `mapstructure:"default_templates"`
+	RestoreOrigin    bool                          `mapstructure:"restore_origin"`
+	BackupDir        string                        `mapstructure:"backup_dir"`
+	SkipDirs         []string                      `mapstructure:"skip_dirs"`
+	StripCoauthors   []string                      `mapstructure:"strip_coauthors"`
+	ReplaceAuthors   []selection.AuthorReplacement `mapstructure:"replace_authors"`
+	FindAllow        []string                      `mapstructure:"find_allow"`
+	Templates        map[string][]string           `mapstructure:"templates"`
 }
 
 // ResolvePath returns the config file location: the flag value, else the
@@ -101,7 +103,7 @@ func Load(path string, explicit bool, getenv func(string) string, overrides map[
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
-	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs, keyStripCoauthors, keyFindAllow} {
+	for _, key := range []string{keyDefaultTemplates, keyRestoreOrigin, keyBackupDir, keySkipDirs, keyStripCoauthors, keyReplaceAuthors, keyFindAllow} {
 		v.SetDefault(key, defaults.Get(key))
 	}
 
@@ -185,6 +187,14 @@ func (c *Config) validate() error {
 			if _, err := regexp.Compile(expr); err != nil {
 				return fmt.Errorf("%s: invalid regex %q: %w", key, expr, err)
 			}
+		}
+	}
+	for _, r := range c.ReplaceAuthors {
+		if r.Find == "" {
+			return fmt.Errorf("%s: entry has an empty find", keyReplaceAuthors)
+		}
+		if _, err := regexp.Compile(r.Find); err != nil {
+			return fmt.Errorf("%s: invalid regex %q: %w", keyReplaceAuthors, r.Find, err)
 		}
 	}
 	for _, name := range c.DefaultTemplates {

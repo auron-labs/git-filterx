@@ -41,7 +41,7 @@ func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
 	}
 	_, _ = fmt.Fprintln(w)
 
-	if len(r.Paths) == 0 && r.Coauthored == 0 {
+	if len(r.Paths) == 0 && r.Coauthored == 0 && r.AuthorsReplaced == 0 {
 		_, _ = fmt.Fprintln(w, "Nothing matched: no path in the repository's history is selected.")
 		return
 	}
@@ -54,6 +54,9 @@ func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
 	}
 	if r.Coauthored > 0 {
 		_, _ = fmt.Fprintf(w, "Co-author trailers would be removed from %s.\n", plural(r.Coauthored, "commit"))
+	}
+	if r.AuthorsReplaced > 0 {
+		_, _ = fmt.Fprintf(w, "Author and committer identities would be replaced in %s.\n", plural(r.AuthorsReplaced, "commit"))
 	}
 
 	_, _ = fmt.Fprintf(w, "\nRefs that would change (%d):\n", len(r.Refs))
@@ -158,8 +161,8 @@ func formatSize(n int64) string {
 	return fmt.Sprintf("%.1f %ciB", f, suffix[i])
 }
 
-func writeFinalReport(w io.Writer, paths, coauthored int, res *rewrite.Result, backupPath string) {
-	if paths > 0 || coauthored == 0 {
+func writeFinalReport(w io.Writer, paths, coauthored, authorsReplaced int, res *rewrite.Result, backupPath string) {
+	if paths > 0 || (coauthored == 0 && authorsReplaced == 0) {
 		_, _ = fmt.Fprintf(w, "\nRemoved %s from history: ", plural(paths, "path"))
 	} else {
 		_, _ = fmt.Fprint(w, "\nHistory rewritten: ")
@@ -168,6 +171,9 @@ func writeFinalReport(w io.Writer, paths, coauthored int, res *rewrite.Result, b
 		plural(res.Recreated, "commit"), plural(res.Pruned, "commit"), plural(len(res.Updated), "ref"))
 	if coauthored > 0 {
 		_, _ = fmt.Fprintf(w, "Co-author trailers removed from %s.\n", plural(coauthored, "commit"))
+	}
+	if authorsReplaced > 0 {
+		_, _ = fmt.Fprintf(w, "Author and committer identities replaced in %s.\n", plural(authorsReplaced, "commit"))
 	}
 	if len(res.Deleted) > 0 {
 		_, _ = fmt.Fprintf(w, "\nRefs deleted because no history was left (%d):\n", len(res.Deleted))

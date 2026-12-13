@@ -31,6 +31,20 @@ func (r Rule) Name() string {
 // coauthorTrailer captures the value of a Co-authored-by line.
 var coauthorTrailer = regexp.MustCompile(`(?i)^co-authored-by:[ \t]*(.*)$`)
 
+// AuthorReplacement rewrites one commit identity ("Name <email>"): Find is
+// an RE2 regex and Replace its replacement text, in which $1, $name and $$
+// expand as in regexp.ReplaceAllString.
+type AuthorReplacement struct {
+	Find    string `mapstructure:"find"`
+	Replace string `mapstructure:"replace"`
+}
+
+// authorRule is a compiled AuthorReplacement.
+type authorRule struct {
+	re      *regexp.Regexp
+	replace string
+}
+
 // Selector implements: (any rule matches) AND NOT any exclude glob matches.
 // It also selects Co-authored-by trailers whose value matches a pattern.
 type Selector struct {
@@ -38,6 +52,7 @@ type Selector struct {
 	matchers  []matcher // parallel to rules
 	excludes  []string
 	coauthors []*regexp.Regexp
+	authors   []authorRule
 }
 
 // matcher is a compiled rule: glob applies when re is nil.
@@ -67,9 +82,9 @@ func ValidateTemplatePattern(p string) error {
 	return err
 }
 
-// New validates and compiles template entries, include globs, exclude globs
-// and co-author regexes. Errors name the offending entry.
-func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, error) {
+// New validates and compiles template entries, include globs, exclude globs,
+// co-author regexes and author replacements. Errors name the offending entry.
+func New(templates []Rule, includes, excludes, coauthors []string, authors []AuthorReplacement) (*Selector, error) {
 	s := &Selector{excludes: excludes}
 	for _, expr := range coauthors {
 		re, err := regexp.Compile(expr)
@@ -77,6 +92,16 @@ func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, e
 			return nil, fmt.Errorf("invalid co-author regex %q: %w", expr, err)
 		}
 		s.coauthors = append(s.coauthors, re)
+	}
+	for _, r := range authors {
+		if r.Find == "" {
+			return nil, fmt.Errorf("replace_authors entry %q has an empty find", r.Replace)
+		}
+		re, err := regexp.Compile(r.Find)
+		if err != nil {
+			return nil, fmt.Errorf("invalid replace_authors regex %q: %w", r.Find, err)
+		}
+		s.authors = append(s.authors, authorRule{re: re, replace: r.Replace})
 	}
 	for _, r := range templates {
 		m, err := compileTemplatePattern(r.Pattern)
@@ -103,7 +128,7 @@ func New(templates []Rule, includes, excludes, coauthors []string) (*Selector, e
 
 // Active reports whether anything can be selected at all.
 func (s *Selector) Active() bool {
-	return len(s.rules) > 0 || len(s.coauthors) > 0
+	return len(s.rules) > 0 || len(s.coauthors) > 0 || len(s.authors) > 0
 }
 
 // HasCoauthors reports whether any co-author regex is configured.
@@ -128,6 +153,52 @@ func (s *Selector) StripCoauthors(msg []byte) ([]byte, bool) {
 	}
 	// A trailer block that is now empty leaves its separating blank line behind.
 	return append(bytes.TrimRight(bytes.Join(kept, []byte("\n")), "\n"), '\n'), true
+}
+
+// ReplaceAuthors applies every author replacement, in order, to the
+// "Name <email>" identity on the author and committer lines of a commit
+// header, keeping timestamps and any other header lines exactly. It reports
+// whether any identity changed. A line whose identity has no <email> part is
+// left alone.
+func (s *Selector) ReplaceAuthors(header []byte) ([]byte, bool) {
+	if len(s.authors) == 0 {
+		return header, false
+	}
+	lines := bytes.Split(header, []byte("\n"))
+	changed := false
+	for i, l := range lines {
+		var prefix string
+		switch {
+		case bytes.HasPrefix(l, []byte("author ")):
+			prefix = "author "
+		case bytes.HasPrefix(l, []byte("committer ")):
+			prefix = "committer "
+		default:
+			continue
+		}
+		rest := string(l[len(prefix):])
+		lt := strings.LastIndexByte(rest, '<')
+		if lt < 0 {
+			continue
+		}
+		end := strings.IndexByte(rest[lt+1:], '>')
+		if end < 0 {
+			continue
+		}
+		identity, suffix := rest[:lt+end+2], rest[lt+end+2:]
+		replaced := identity
+		for _, r := range s.authors {
+			replaced = r.re.ReplaceAllString(replaced, r.replace)
+		}
+		if replaced != identity {
+			lines[i] = []byte(prefix + replaced + suffix)
+			changed = true
+		}
+	}
+	if !changed {
+		return header, false
+	}
+	return bytes.Join(lines, []byte("\n")), true
 }
 
 func (s *Selector) coauthored(value []byte) bool {
@@ -200,7 +271,7 @@ type Finder struct {
 
 // NewFinder compiles the template rules and allow regexes.
 func NewFinder(templates []Rule, allow []string) (*Finder, error) {
-	s, err := New(templates, nil, nil, nil)
+	s, err := New(templates, nil, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}

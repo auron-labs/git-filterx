@@ -64,11 +64,12 @@ type ref struct {
 }
 
 type rewriter struct {
-	match func(path string) bool
-	strip func(msg []byte) ([]byte, bool) // nil leaves messages alone
-	msg   messageTransform                // nil leaves messages alone; merge commits are exempt
-	g     *git.Git
-	out   *bufio.Writer
+	match   func(path string) bool
+	strip   func(msg []byte) ([]byte, bool)    // nil leaves messages alone
+	authors func(header []byte) ([]byte, bool) // nil leaves identities alone
+	msg     messageTransform                   // nil leaves messages alone; merge commits are exempt
+	g       *git.Git
+	out     *bufio.Writer
 
 	tips      map[string]string // ref -> mark of its tip, for implicit parents
 	nodes     map[string]*node  // export mark -> commit
@@ -87,7 +88,7 @@ type rewriter struct {
 // from Range, limits the rewrite to part of the history.
 func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector, rng []string) (*Result, error) {
 	w := &rewriter{
-		match: sel.Match, strip: sel.StripCoauthors, g: g,
+		match: sel.Match, strip: sel.StripCoauthors, authors: sel.ReplaceAuthors, g: g,
 		tips: map[string]string{}, nodes: map[string]*node{}, byOID: map[string]*node{},
 		tags: map[string]*tagOutcome{},
 	}
@@ -268,6 +269,12 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 	if w.strip != nil {
 		var stripped bool
 		if c.Message, stripped = w.strip(c.Message); stripped {
+			affected = true
+		}
+	}
+	if w.authors != nil {
+		var replaced bool
+		if c.Header, replaced = w.authors(c.Header); replaced {
 			affected = true
 		}
 	}

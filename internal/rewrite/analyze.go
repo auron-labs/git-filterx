@@ -45,19 +45,22 @@ type Duplicate struct {
 
 // Report is the outcome of analysing a repository.
 type Report struct {
-	Paths      []PathStat
-	Coauthored int      // commits whose message carries a selected Co-authored-by trailer
-	Refs       []string // refs whose history would change
-	Duplicates []Duplicate
+	Paths           []PathStat
+	Coauthored      int      // commits whose message carries a selected Co-authored-by trailer
+	AuthorsReplaced int      // commits whose author or committer identity a replacement rule changes
+	Refs            []string // refs whose history would change
+	Duplicates      []Duplicate
 	// Orphaned lists blobs that only selected paths ever held; they must be
 	// gone from the object store once the history is rewritten.
 	Orphaned []string
 }
 
-// Matcher selects paths and Co-authored-by trailers; *selection.Selector is one.
+// Matcher selects paths, Co-authored-by trailers and author identities;
+// *selection.Selector is one.
 type Matcher interface {
 	Match(path string) bool
 	StripCoauthors(msg []byte) ([]byte, bool)
+	ReplaceAuthors(header []byte) ([]byte, bool)
 }
 
 // Analyze streams the repository's history through the selection predicate
@@ -69,7 +72,9 @@ func Analyze(ctx context.Context, g *git.Git, sel Matcher, extra ...string) (*Re
 		return nil, fmt.Errorf("starting export: %w", err)
 	}
 	a := newAnalysis(g, sel)
-	if err := a.consume(ctx, NewParser(proc.Stdout)); err != nil {
+	p := NewParser(proc.Stdout)
+	p.KeepRaw = true // analysis needs the author/committer header lines
+	if err := a.consume(ctx, p); err != nil {
 		if errors.Is(err, ErrTruncated) {
 			if werr := proc.Wait(); werr != nil {
 				return nil, fmt.Errorf("export failed: %w", werr)
@@ -93,10 +98,11 @@ type analysis struct {
 	g   *git.Git
 	sel Matcher
 
-	affected   map[string]bool   // commit mark -> touches or descends from a selected change
-	tips       map[string]string // ref -> mark of its tip commit
-	selected   map[string]*pathInfo
-	coauthored int
+	affected        map[string]bool   // commit mark -> touches or descends from a selected change
+	tips            map[string]string // ref -> mark of its tip commit
+	selected        map[string]*pathInfo
+	coauthored      int
+	authorsReplaced int
 	// seen maps blob ids held by unselected paths to one such path.
 	seen   map[string]string
 	intern map[string]string
@@ -178,6 +184,15 @@ func (a *analysis) commit(ctx context.Context, c *Commit) error {
 		affected = true
 		a.coauthored++
 	}
+	if header, replaced := a.sel.ReplaceAuthors(c.Header); replaced {
+		// A rule that matches its own replacement would rewrite on every
+		// run and could never verify; refuse it while nothing has changed.
+		if _, again := a.sel.ReplaceAuthors(header); again {
+			return errors.New("replace_authors replacements are not idempotent: applying them again still changes an author or committer identity; anchor find so it does not match its replacement")
+		}
+		affected = true
+		a.authorsReplaced++
+	}
 
 	touched := map[string]bool{}
 	touch := func(path string) *pathInfo {
@@ -240,7 +255,7 @@ func (a *analysis) internPath(p string) string {
 }
 
 func (a *analysis) report(ctx context.Context, g *git.Git) (*Report, error) {
-	r := &Report{Coauthored: a.coauthored}
+	r := &Report{Coauthored: a.coauthored, AuthorsReplaced: a.authorsReplaced}
 	for ref, mark := range a.tips {
 		if a.affected[mark] {
 			r.Refs = append(r.Refs, ref)

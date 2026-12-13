@@ -9,7 +9,7 @@ import (
 
 func TestSelectionPrecedence(t *testing.T) {
 	t.Run("exclude glob protects a path matched by a regex", func(t *testing.T) {
-		s, err := selection.New([]selection.Rule{{Template: "t", Pattern: `\.env$`}}, nil, []string{"examples/**"}, nil)
+		s, err := selection.New([]selection.Rule{{Template: "t", Pattern: `\.env$`}}, nil, []string{"examples/**"}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -21,7 +21,7 @@ func TestSelectionPrecedence(t *testing.T) {
 		}
 	})
 	t.Run("exclude glob protects a path matched by an include glob", func(t *testing.T) {
-		s, err := selection.New(nil, []string{"secrets/**"}, []string{"secrets/keep.txt"}, nil)
+		s, err := selection.New(nil, []string{"secrets/**"}, []string{"secrets/keep.txt"}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,7 +30,7 @@ func TestSelectionPrecedence(t *testing.T) {
 		}
 	})
 	t.Run("globs are anchored and star does not cross slash", func(t *testing.T) {
-		s, err := selection.New(nil, []string{"*.log"}, nil, nil)
+		s, err := selection.New(nil, []string{"*.log"}, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func TestTemplateGlobAndRegex(t *testing.T) {
 		{Template: "keys", Pattern: `(^|/)id_rsa$`},
 		{Template: "keys", Pattern: "glob:*.pem"},
 		{Template: "keys", Pattern: "glob:**/*.key"},
-	}, nil, nil, nil)
+	}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestTemplateGlobAndRegex(t *testing.T) {
 }
 
 func TestNoTemplateActive(t *testing.T) {
-	s, err := selection.New(nil, nil, []string{"x"}, nil)
+	s, err := selection.New(nil, nil, []string{"x"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,22 +72,22 @@ func TestNoTemplateActive(t *testing.T) {
 }
 
 func TestConfigErrors(t *testing.T) {
-	_, err := selection.New([]selection.Rule{{Template: "t", Pattern: "("}}, nil, nil, nil)
+	_, err := selection.New([]selection.Rule{{Template: "t", Pattern: "("}}, nil, nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"("`) {
 		t.Errorf("bad regex error should name the entry, got %v", err)
 	}
-	_, err = selection.New(nil, []string{"[a"}, nil, nil)
+	_, err = selection.New(nil, []string{"[a"}, nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"[a"`) {
 		t.Errorf("bad glob error should name the entry, got %v", err)
 	}
-	_, err = selection.New([]selection.Rule{{Template: "t", Pattern: "glob:[a"}}, nil, nil, nil)
+	_, err = selection.New([]selection.Rule{{Template: "t", Pattern: "glob:[a"}}, nil, nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"glob:[a"`) {
 		t.Errorf("bad template glob error should name the entry, got %v", err)
 	}
 }
 
 func TestStripCoauthors(t *testing.T) {
-	s, err := selection.New(nil, nil, nil, []string{`(?i)noreply@anthropic\.com`, `^Bot `})
+	s, err := selection.New(nil, nil, nil, []string{`(?i)noreply@anthropic\.com`, `^Bot `}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,8 +111,56 @@ func TestStripCoauthors(t *testing.T) {
 			}
 		})
 	}
-	if _, err := selection.New(nil, nil, nil, []string{"("}); err == nil {
+	if _, err := selection.New(nil, nil, nil, []string{"("}, nil); err == nil {
 		t.Error("invalid co-author regex must be rejected")
+	}
+}
+
+func TestReplaceAuthors(t *testing.T) {
+	s, err := selection.New(nil, nil, nil, nil, []selection.AuthorReplacement{
+		{Find: `@old\.example\.com>`, Replace: `@new.example.com>`},
+		{Find: `^(.*) <[^>]+@new\.example\.com>$`, Replace: `$1 <renamed@example.com>`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		in, want string
+		changed  bool
+	}{
+		"author and committer": {
+			"author Old Name <old@old.example.com> 1700000000 +0000\ncommitter Old Name <old@old.example.com> 1700000060 -0500\nencoding UTF-8\n",
+			"author Old Name <renamed@example.com> 1700000000 +0000\ncommitter Old Name <renamed@example.com> 1700000060 -0500\nencoding UTF-8\n",
+			true,
+		},
+		"no match": {"author A <a@elsewhere> 1 +0000\n", "", false},
+		"no email part": {
+			"author no-brackets 1 +0000\ncommitter C <c@old.example.com> 2 +0000\n",
+			"author no-brackets 1 +0000\ncommitter C <renamed@example.com> 2 +0000\n",
+			true,
+		},
+		"committer only line": {
+			"committer C <c@old.example.com> 2 +0000\n",
+			"committer C <renamed@example.com> 2 +0000\n",
+			true,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, changed := s.ReplaceAuthors([]byte(tc.in))
+			if changed != tc.changed || (changed && string(got) != tc.want) {
+				t.Errorf("got %q, %v; want %q, %v", got, changed, tc.want, tc.changed)
+			}
+		})
+	}
+	if _, err := selection.New(nil, nil, nil, nil, []selection.AuthorReplacement{{Find: "(", Replace: "x"}}); err == nil {
+		t.Error("invalid replace_authors regex must be rejected")
+	}
+	if _, err := selection.New(nil, nil, nil, nil, []selection.AuthorReplacement{{Find: "", Replace: "x"}}); err == nil {
+		t.Error("empty replace_authors find must be rejected")
+	}
+	if !s.Active() {
+		t.Error("a selector with only author replacements must be active")
 	}
 }
 

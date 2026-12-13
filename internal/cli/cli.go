@@ -220,7 +220,7 @@ func resolveSelection(cfg *config.Config, f selectionFlags) (*selection.Selector
 	if err != nil {
 		return nil, err
 	}
-	sel, err := selection.New(rules, f.includes, f.excludes, cfg.StripCoauthors)
+	sel, err := selection.New(rules, f.includes, f.excludes, cfg.StripCoauthors, cfg.ReplaceAuthors)
 	if err != nil {
 		return nil, misuse(err)
 	}
@@ -302,7 +302,7 @@ func (a *app) scanCmd() *cobra.Command {
 				return err
 			}
 			if !sel.Active() {
-				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template or strip_coauthors pattern is active.")
+				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template, strip_coauthors pattern or replace_authors rule is active.")
 				return nil
 			}
 			g, err := git.Open(cmd.Context(), a.dir, a.logger())
@@ -351,7 +351,7 @@ func (a *app) runCmd() *cobra.Command {
 				return err
 			}
 			if !sel.Active() {
-				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template or strip_coauthors pattern is active.")
+				_, _ = fmt.Fprintln(a.env.Stdout, "Nothing selected: no template, include glob, default template, strip_coauthors pattern or replace_authors rule is active.")
 				return nil
 			}
 			g, err := git.Open(cmd.Context(), a.dir, a.logger())

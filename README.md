@@ -12,6 +12,8 @@ Paths are selected when they match an active template entry or an `--include` gl
 
 `strip_coauthors` lists RE2 regexes matched against the value (`Name <email>`) of each `Co-authored-by:` trailer; matching trailers are removed from every commit message whenever `run` executes, alone or alongside path removal.
 
+`replace_authors` lists tables with `find` (an RE2 regex) and `replace` (its replacement text, where `$1` and `$name` expand to capture groups). Entries apply in order to the `Name <email>` identity of every commit's author and committer whenever `run` executes, alone or alongside path removal; timestamps are kept. Anchor `find` so it does not match its own replacement — a rule that still matches after applying would rewrite on every run and is refused before anything changes. Example: `[[replace_authors]] find = '@old.example.com>' replace = '@new.example.com>'`.
+
 ## Limiting the range
 
 `scan`, `run` and `find` look at the whole history by default. `--since <commit|date>` limits them to commits after that commit, or since that date; `--local` limits them to commits no remote-tracking branch contains. Both can be combined. Commits outside the range keep their ids; a selected file they hold is removed by the first rewritten commit after them, and its content stays in the history left alone.

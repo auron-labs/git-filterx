@@ -26,6 +26,19 @@ skip_dirs = ["node_modules", "vendor", "target", "dist", "build", ".venv"]
 # (env: GIT_FILTER_STRIP_COAUTHORS, comma separated).
 strip_coauthors = []
 
+# Author and committer identities to rewrite on every `run`. Each entry's
+# find is an RE2 regex applied to the identity ("Name <email>") with replace
+# as its replacement text ($1 and $name expand to capture groups); entries
+# apply in order and timestamps are kept. Anchor find so it does not match
+# its own replacement — a rule that still matches after applying would
+# rewrite on every run and is refused. Entries may also be written as
+# inline tables, replace_authors = [{find = "...", replace = "..."}].
+# Example:
+#   [[replace_authors]]
+#   find = '@old\.example\.com>'
+#   replace = '@new.example.com>'
+replace_authors = []
+
 # Paths `git filter find` treats as expected. Each entry is an RE2 regex
 # matched, unanchored, against the repository-relative forward-slash path;
 # find lists every path in history no entry matches, plus every path any
