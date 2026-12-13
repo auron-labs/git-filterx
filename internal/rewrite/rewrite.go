@@ -66,6 +66,7 @@ type ref struct {
 type rewriter struct {
 	match func(path string) bool
 	strip func(msg []byte) ([]byte, bool) // nil leaves messages alone
+	msg   messageTransform                // nil leaves messages alone; merge commits are exempt
 	g     *git.Git
 	out   *bufio.Writer
 
@@ -85,11 +86,22 @@ type rewriter struct {
 // one transaction. Refs are untouched unless the whole import succeeds. rng,
 // from Range, limits the rewrite to part of the history.
 func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector, rng []string) (*Result, error) {
-	gitDir, err := g.GitDir(ctx)
+	w := &rewriter{
+		match: sel.Match, strip: sel.StripCoauthors, g: g,
+		tips: map[string]string{}, nodes: map[string]*node{}, byOID: map[string]*node{},
+		tags: map[string]*tagOutcome{},
+	}
+	return w.rewrite(ctx, rng)
+}
+
+// rewrite runs one export/import pass with the rewriter as configured and
+// moves every ref to its rewritten target in one transaction.
+func (w *rewriter) rewrite(ctx context.Context, rng []string) (*Result, error) {
+	gitDir, err := w.g.GitDir(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("locating git directory: %w", err)
 	}
-	refs, err := listRefs(ctx, g)
+	refs, err := listRefs(ctx, w.g)
 	if err != nil {
 		return nil, err
 	}
@@ -97,11 +109,6 @@ func Rewrite(ctx context.Context, g *git.Git, sel *selection.Selector, rng []str
 	_ = os.Remove(marksPath)
 	defer func() { _ = os.Remove(marksPath) }()
 
-	w := &rewriter{
-		match: sel.Match, strip: sel.StripCoauthors, g: g,
-		tips: map[string]string{}, nodes: map[string]*node{}, byOID: map[string]*node{},
-		tags: map[string]*tagOutcome{},
-	}
 	if err := w.run(ctx, marksPath, rng); err != nil {
 		return nil, err
 	}
@@ -261,6 +268,12 @@ func (w *rewriter) commit(ctx context.Context, c *Commit) error {
 	if w.strip != nil {
 		var stripped bool
 		if c.Message, stripped = w.strip(c.Message); stripped {
+			affected = true
+		}
+	}
+	if w.msg != nil && len(parents) <= 1 {
+		var rewritten bool
+		if c.Message, rewritten = w.msg(c.Message); rewritten {
 			affected = true
 		}
 	}

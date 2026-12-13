@@ -110,7 +110,7 @@ func NewRoot(env Env, version string) *cobra.Command {
 	pf.StringVarP(&a.dir, "directory", "C", ".", "run as if started in this directory")
 	pf.BoolVarP(&a.verbose, "verbose", "v", false, "log every git invocation to stderr")
 
-	root.AddCommand(a.findCmd(), a.scanCmd(), a.runCmd(), a.restoreCmd(), a.configCmd())
+	root.AddCommand(a.findCmd(), a.scanCmd(), a.runCmd(), a.conventionalCmd(), a.restoreCmd(), a.configCmd())
 	return root
 }
 

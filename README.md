@@ -16,6 +16,12 @@ Paths are selected when they match an active template entry or an `--include` gl
 
 `scan`, `run` and `find` look at the whole history by default. `--since <commit|date>` limits them to commits after that commit, or since that date; `--local` limits them to commits no remote-tracking branch contains. Both can be combined. Commits outside the range keep their ids; a selected file they hold is removed by the first rewritten commit after them, and its content stays in the history left alone.
 
+## Conventional commit messages
+
+`git filter conventional` rewrites the subject of every commit that is not already a conventional commit, preserving the body and footers exactly. Merge-commit messages are left alone, though their hashes still change when an ancestor is rewritten. `--dry-run` only lists the rewrites; like `run`, a real run backs up first and honours `--since` and `--local`.
+
+The type is guessed from the subject. A single word before a colon becomes the scope, lowercased, so `Docker: add x y z` becomes `feat(docker): add x y z`. Otherwise the earliest keyword wins: `fix` and its forms are a fix; add, remove, change, replace, new and implement are a feat; refactor is a refactor; ci and "github actions" are ci; doc/docs, test and the other conventional type words map to themselves. With no keyword the type is chore. A near-conventional subject such as `feat:x` keeps its type and scope and only gains the missing space.
+
 ## Finding unwanted files
 
 `git filter find` lists every path in history, including commits only the reflogs reach, that no `find_allow` regex matches, plus every path any template matches (active or not). The default `find_allow` covers common source, documentation and configuration files. Nothing is changed.
