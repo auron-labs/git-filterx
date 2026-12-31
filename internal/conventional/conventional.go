@@ -4,6 +4,7 @@
 package conventional
 
 import (
+	"cmp"
 	"regexp"
 	"strings"
 	"unicode"
@@ -29,14 +30,27 @@ func Subject(msg []byte) string {
 }
 
 var (
-	// typePrefix matches a near-conventional subject whose type is known but
-	// which the parser rejects, such as "feat:add x".
-	typePrefix = regexp.MustCompile(`^(?i)(build|ci|chore|docs|feat|fix|perf|refactor|revert|style|test)(?:\(([^)]*)\))?(!)?:[ \t]*(.+)$`)
-	// scopePrefix matches a single-word prefix such as "Docker: add x"; the
-	// word becomes the scope. Whitespace after the colon is required so a
-	// scheme such as "https://…" is not mistaken for a scope.
-	scopePrefix = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_-]*)(!)?[ \t]*:[ \t]+(.+)$`)
+	// typePrefix matches a near-conventional subject whose type is known, or
+	// is an alias of a known one, but which the parser rejects, such as
+	// "feat:add x", "feat (core): add x" or "Bugfix: x".
+	typePrefix = regexp.MustCompile(`^(?i)(build|ci|chore|docs?|documentation|feat|features?|fix|bugfix|hotfix|perf|refactor|revert|style|tests?)[ \t]*(?:\(([^)]*)\))?(!)?[ \t]*:[ \t]*(.+)$`)
+	// wordPrefix matches a prefix of one to three words such as "Docker: add
+	// x" or "Language packs: add x". Whitespace after the colon is required so
+	// a scheme such as "https://…" is not mistaken for a scope, and "#" is not
+	// a word character so that issue references stay in the description.
+	wordPrefix = regexp.MustCompile(`^([A-Za-z][\w./,&+'-]*(?:[ \t]+[\w./,&+'-]+){0,2})(!)?[ \t]*:[ \t]+(.+)$`)
+	// leadingVerb matches text that opens with a verb. "Fix tvOS build: x" is a
+	// sentence with a colon in it, not a change scoped to "fix-tvos-build".
+	leadingVerb = regexp.MustCompile(`^(?i)(?:(?:add|allow|bump|fix|implement|refactor|revert)(?:e?s|ed|ing)?|(?:chang|creat|improv|mov|remov|renam|replac|updat|upgrad)(?:es?|ed|ing)|(?:make|use)s?)(?:[ \t]|$)`)
 )
+
+// typeAliases maps the spellings typePrefix accepts to the type they mean.
+var typeAliases = map[string]string{
+	"doc": "docs", "documentation": "docs",
+	"feature": "feat", "features": "feat",
+	"bugfix": "fix", "hotfix": "fix",
+	"tests": "test",
+}
 
 // Rewrite returns msg with a conventional subject line when msg is not
 // already conventional and a subject can be derived from it. The second
@@ -71,16 +85,31 @@ func Rewrite(msg []byte) ([]byte, bool) {
 }
 
 // parseSubject splits a non-conventional subject into a type, an optional
-// scope and a description. A known type prefix wins; a single-word prefix
-// becomes the scope and the type is inferred from the description; otherwise
-// the type is inferred from the whole subject.
+// scope and a description. A known type prefix wins; a prefix of up to three
+// words becomes the scope unless it opens with a verb; otherwise the type is
+// inferred from the whole subject.
 func parseSubject(subject string) (typ, scope, desc string, bang bool) {
 	if m := typePrefix.FindStringSubmatch(subject); m != nil {
-		return strings.ToLower(m[1]), sanitizeScope(m[2]), m[4], m[3] == "!"
+		typ = strings.ToLower(m[1])
+		return cmp.Or(typeAliases[typ], typ), sanitizeScope(m[2]), m[4], m[3] == "!"
 	}
-	if m := scopePrefix.FindStringSubmatch(subject); m != nil {
-		desc = m[3]
-		return inferType(desc), sanitizeScope(m[1]), desc, m[2] == "!"
+	if m := wordPrefix.FindStringSubmatch(subject); m != nil {
+		prefix, desc, bang := m[1], m[3], m[2] == "!"
+		if !leadingVerb.MatchString(prefix) {
+			scope = sanitizeScope(prefix)
+			if strings.HasPrefix(scope, "readme") {
+				return "docs", scope, desc, bang
+			}
+			// The prefix only decides the type when the description does not.
+			return inferType(desc + " " + prefix), scope, desc, bang
+		}
+		switch {
+		case strings.ContainsAny(prefix, " \t"):
+			desc = subject
+		case !leadingVerb.MatchString(desc):
+			desc = prefix + " " + desc // "Add: dark mode" reads "add dark mode"
+		}
+		return inferType(desc), "", desc, bang
 	}
 	if strings.HasSuffix(subject, ":") && !strings.Contains(subject, " ") {
 		return "", "", "", false // a lone "word:" has no description to keep
@@ -94,14 +123,22 @@ func parseSubject(subject string) (typ, scope, desc string, bang bool) {
 var keywords = map[string]string{
 	"fix": "fix", "fixes": "fix", "fixed": "fix", "fixing": "fix",
 	"add": "feat", "adds": "feat", "added": "feat", "adding": "feat",
+	"create": "feat", "creates": "feat", "created": "feat", "creating": "feat",
 	"remove": "feat", "removes": "feat", "removed": "feat", "removing": "feat",
 	"change": "feat", "changes": "feat", "changed": "feat", "changing": "feat",
 	"replace": "feat", "replaces": "feat", "replaced": "feat", "replacing": "feat",
 	"new":       "feat",
 	"implement": "feat", "implements": "feat", "implemented": "feat", "implementing": "feat",
+	"improve": "feat", "improves": "feat", "improved": "feat", "improving": "feat",
+	"allow": "feat", "allows": "feat",
+	"enable": "feat", "enables": "feat",
+	"support": "feat", "supports": "feat",
 	"refactor": "refactor", "refactors": "refactor", "refactored": "refactor", "refactoring": "refactor",
+	"rename": "refactor", "renames": "refactor", "renamed": "refactor", "renaming": "refactor",
+	"simplify": "refactor", "simplifies": "refactor", "simplified": "refactor", "simplifying": "refactor",
+	"revert": "revert", "reverts": "revert", "reverted": "revert", "reverting": "revert",
 	"ci":  "ci",
-	"doc": "docs", "docs": "docs", "documentation": "docs",
+	"doc": "docs", "docs": "docs", "documentation": "docs", "readme": "docs",
 	"test": "test", "tests": "test", "testing": "test",
 	"feat": "feat", "chore": "chore", "perf": "perf", "style": "style",
 }
@@ -136,16 +173,21 @@ func cleanDescription(desc string) string {
 	return desc
 }
 
-// sanitizeScope lowercases a scope and drops characters a conventional
-// commit scope cannot carry, turning spaces into dashes.
+// sanitizeScope turns text into a scope slug: lowercased, apostrophes dropped
+// and every other run of characters a scope cannot carry replaced by a dash.
 func sanitizeScope(scope string) string {
 	var b strings.Builder
-	for _, r := range strings.ToLower(strings.TrimSpace(scope)) {
+	dash := false
+	for _, r := range strings.ToLower(scope) {
 		switch {
 		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_' || r == '/':
+			if dash {
+				b.WriteByte('-')
+				dash = false
+			}
 			b.WriteRune(r)
-		case r == ' ' || r == '\t':
-			b.WriteByte('-')
+		case r != '\'':
+			dash = true
 		}
 	}
 	return strings.Trim(b.String(), "-._/")

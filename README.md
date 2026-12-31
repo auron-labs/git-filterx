@@ -22,7 +22,23 @@ Paths are selected when they match an active template entry or an `--include` gl
 
 `git filter conventional` rewrites the subject of every commit that is not already a conventional commit, preserving the body and footers exactly. Merge-commit messages are left alone, though their hashes still change when an ancestor is rewritten. `--dry-run` only lists the rewrites; like `run`, a real run backs up first and honours `--since` and `--local`.
 
-The type is guessed from the subject. A single word before a colon becomes the scope, lowercased, so `Docker: add x y z` becomes `feat(docker): add x y z`. Otherwise the earliest keyword wins: `fix` and its forms are a fix; add, remove, change, replace, new and implement are a feat; refactor is a refactor; ci and "github actions" are ci; doc/docs, test and the other conventional type words map to themselves. With no keyword the type is chore. A near-conventional subject such as `feat:x` keeps its type and scope and only gains the missing space.
+The subject is rewritten by fixed rules, so the same message always gives the same result:
+
+- One to three words before a colon become the scope as a slug: `Docker: add x` becomes `feat(docker): add x`, and `Language packs: fix x` becomes `fix(language-packs): fix x`. A `README:` prefix is always `docs(readme)`.
+- A prefix that opens with a verb is part of the sentence, not a scope: `Remove dead code: x` becomes `feat: remove dead code: x`, and `Add: x` becomes `feat: add x`. Prefixes holding an issue reference, such as `Fix #33:`, are kept whole too.
+- A near-conventional subject such as `feat:x`, `feat (core): x` or `Bugfix: x` keeps its type and scope.
+
+Otherwise the earliest keyword after the prefix decides the type, then any keyword in the prefix, then `chore`:
+
+| Type | Keywords |
+| --- | --- |
+| `feat` | add, create, remove, change, replace, new, implement, improve, allow, enable, support |
+| `fix` | fix |
+| `refactor` | refactor, rename, simplify |
+| `revert` | revert |
+| `docs` | doc, docs, documentation, readme |
+| `ci` | ci, "github actions" |
+| `test`, `perf`, `style`, `chore` | the type word itself |
 
 ## Finding unwanted files
 

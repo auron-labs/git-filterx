@@ -28,16 +28,22 @@ messages are left alone, though their hashes still change when an ancestor is
 rewritten. The type is guessed from the subject the only way the subject
 allows:
 
-  - a word before a colon becomes the scope, lowercased, so
-    "Docker: add x y z" becomes "feat(docker): add x y z";
-  - otherwise the earliest keyword wins: "fix" and its forms are a fix;
-    add, remove, change, replace, new and implement are a feat; refactor is a
-    refactor; ci and "github actions" are ci; doc/docs, test and the other
-    conventional type words map to themselves;
+  - one to three words before a colon become the scope as a slug, so
+    "Docker: add x y z" becomes "feat(docker): add x y z" and "Language
+    packs: fix x" becomes "fix(language-packs): fix x";
+  - a prefix that opens with a verb is part of the sentence, so "Remove dead
+    code: x" becomes "feat: remove dead code: x" and "Add: x" becomes
+    "feat: add x";
+  - the earliest keyword decides the type: "fix" and its forms are a fix;
+    add, create, remove, change, replace, new, implement, improve, allow,
+    enable and support are a feat; refactor, rename and simplify are a
+    refactor; revert is a revert; ci and "github actions" are ci; readme and
+    doc/docs are docs; test and the other conventional type words map to
+    themselves;
   - with no keyword the type is chore.
 
-A near-conventional subject such as "feat:x" keeps its type and scope and
-only gains the missing space. --dry-run lists the rewrites without changing
+A near-conventional subject such as "feat:x", "feat (core): x" or "Bugfix: x"
+keeps its type and scope. --dry-run lists the rewrites without changing
 anything; a real run backs up first, like "run", and needs --yes without a
 terminal.`,
 		Args: usageArgs(cobra.NoArgs),
