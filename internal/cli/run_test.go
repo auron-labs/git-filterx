@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 var purgeArgs = []string{"run", "--yes", "--include", "**/.env", "--include", "**/*.pem"}
@@ -103,7 +103,7 @@ func TestRunCommitMapRecordsEveryOriginalCommit(t *testing.T) {
 	edit := strings.TrimSpace(r.Git("rev-parse", "main~3"))
 	_, _ = runPurge(t, r)
 
-	b, err := os.ReadFile(filepath.Join(r.Work, ".git", "git-filter-commit-map"))
+	b, err := os.ReadFile(filepath.Join(r.Work, ".git", "git-filterx-commit-map"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,10 +200,10 @@ func TestRunNothingSelectedChangesNothing(t *testing.T) {
 			t.Errorf("ref %s moved", name)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(r.State, "git-filter")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.State, "git-filterx")); err == nil {
 		t.Error("a backup was created")
 	}
-	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filter-commit-map")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filterx-commit-map")); err == nil {
 		t.Error("a commit map was written")
 	}
 }
@@ -233,7 +233,7 @@ func TestRunConfirmationWrongNameChangesNothing(t *testing.T) {
 	if got := strings.TrimSpace(r.Git("rev-parse", "main")); got != head {
 		t.Error("main moved without confirmation")
 	}
-	if _, err := os.Stat(filepath.Join(r.State, "git-filter")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.State, "git-filterx")); err == nil {
 		t.Error("a backup was created without confirmation")
 	}
 }

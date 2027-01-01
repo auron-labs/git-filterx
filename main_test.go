@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/cli"
+	"github.com/aaronflorey/git-filterx/internal/cli"
 )
 
 func runMain(t *testing.T, args ...string) (code int, stderr string) {

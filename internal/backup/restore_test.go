@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // rewriteAway simulates a finished run: the secret file disappears from all
@@ -199,7 +199,7 @@ func TestRestoreFailedCopyKeepsPreviousGitDirectory(t *testing.T) {
 	if got := strings.TrimSpace(r.Git("rev-parse", "HEAD")); got != head {
 		t.Errorf("git directory was replaced: HEAD %s, want %s", got, head)
 	}
-	if _, err := os.Lstat(filepath.Join(r.Work, ".git.git-filter-new")); err == nil {
+	if _, err := os.Lstat(filepath.Join(r.Work, ".git.git-filterx-new")); err == nil {
 		t.Error("staged git directory left behind")
 	}
 }

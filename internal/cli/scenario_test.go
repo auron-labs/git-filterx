@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 type scenario struct {

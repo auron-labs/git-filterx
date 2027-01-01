@@ -1,4 +1,4 @@
-module github.com/aaronflorey/git-filter
+module github.com/aaronflorey/git-filterx
 
 go 1.27.4
 

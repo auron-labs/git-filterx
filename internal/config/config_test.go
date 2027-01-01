@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/config"
+	"github.com/aaronflorey/git-filterx/internal/config"
 )
 
 func env(m map[string]string) func(string) string {
@@ -43,7 +43,7 @@ restore_origin = false
 	if err != nil || cfg.BackupDir != "from-file" {
 		t.Fatalf("file value: %v %q", err, cfg.BackupDir)
 	}
-	e := env(map[string]string{"GIT_FILTER_BACKUP_DIR": "from-env", "GIT_FILTER_RESTORE_ORIGIN": "true"})
+	e := env(map[string]string{"GIT_FILTERX_BACKUP_DIR": "from-env", "GIT_FILTERX_RESTORE_ORIGIN": "true"})
 	cfg, err = config.Load(p, true, e, nil)
 	if err != nil || cfg.BackupDir != "from-env" || !cfg.RestoreOrigin {
 		t.Fatalf("env should override file: %v %+v", err, cfg)
@@ -65,7 +65,7 @@ func TestBackupDirExpandsHome(t *testing.T) {
 		want      string
 	}{
 		{"file", env(nil), nil, filepath.Join(home, "from-file")},
-		{"env", env(map[string]string{"GIT_FILTER_BACKUP_DIR": "~/from-env"}), nil, filepath.Join(home, "from-env")},
+		{"env", env(map[string]string{"GIT_FILTERX_BACKUP_DIR": "~/from-env"}), nil, filepath.Join(home, "from-env")},
 		{"flag", env(nil), map[string]any{config.OverrideBackupDir: "~/from-flag"}, filepath.Join(home, "from-flag")},
 		{"bare", env(nil), map[string]any{config.OverrideBackupDir: "~"}, home},
 		{"user form untouched", env(nil), map[string]any{config.OverrideBackupDir: "~other/x"}, "~other/x"},

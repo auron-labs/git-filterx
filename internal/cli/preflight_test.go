@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/preflight"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/preflight"
 )
 
 func TestPreflightConditions(t *testing.T) {
@@ -32,7 +32,7 @@ func TestPreflightConditions(t *testing.T) {
 			if err := preflight.WriteMarker(filepath.Join(dir, ".git"), "backup at /x"); err != nil {
 				t.Fatal(err)
 			}
-		}, []string{"git filter restore"}},
+		}, []string{"git filterx restore"}},
 		{"shallow", func(t *testing.T, dir string) {
 			writeFile(t, dir, ".git/shallow", gitIn(t, dir, "rev-parse", "HEAD"))
 		}, []string{"shallow"}},

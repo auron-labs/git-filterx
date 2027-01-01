@@ -8,12 +8,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filter/internal/backup"
-	"github.com/aaronflorey/git-filter/internal/config"
-	"github.com/aaronflorey/git-filter/internal/conventional"
-	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/preflight"
-	"github.com/aaronflorey/git-filter/internal/rewrite"
+	"github.com/aaronflorey/git-filterx/internal/backup"
+	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/aaronflorey/git-filterx/internal/conventional"
+	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/preflight"
+	"github.com/aaronflorey/git-filterx/internal/rewrite"
 )
 
 func (a *app) conventionalCmd() *cobra.Command {
@@ -137,7 +137,7 @@ func (a *app) conventional(cmd *cobra.Command, cfg *config.Config, g *git.Git, r
 	if err := preflight.WriteMarker(gitDir, "backup "+b.Path); err != nil {
 		return failure(err)
 	}
-	restore := fmt.Sprintf("`git filter restore` puts the backup at %s back", b.Path)
+	restore := fmt.Sprintf("`git filterx restore` puts the backup at %s back", b.Path)
 
 	done = a.step("Rewriting history")
 	res, err := rewrite.Messages(ctx, g, conventional.Rewrite, rng)

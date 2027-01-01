@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // conventionalFixture: one already-conventional root commit, then messages
@@ -53,7 +53,7 @@ func TestConventionalDryRunChangesNothing(t *testing.T) {
 			t.Errorf("dry run moved ref %s", name)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(r.State, "git-filter")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.State, "git-filterx")); err == nil {
 		t.Error("dry run created a backup")
 	}
 }

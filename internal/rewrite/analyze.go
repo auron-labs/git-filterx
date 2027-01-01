@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/git"
 )
 
 // ExportArgs are the fixed git fast-export options the engine relies on: blobs

@@ -12,20 +12,20 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/selection"
+	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/selection"
 )
 
 const (
 	// CommitMapName is the file in the git directory that records, for every
 	// original commit, the commit it became or "pruned".
-	CommitMapName = "git-filter-commit-map"
+	CommitMapName = "git-filterx-commit-map"
 
-	marksName = "git-filter-marks"
+	marksName = "git-filterx-marks"
 	// Rewritten history is built under staging refs so that no real ref moves
 	// until the whole import has succeeded; one transaction then moves them.
-	stageCommits = "refs/git-filter-staging/commits"
-	stageTagFmt  = "git-filter-staging-%d"
+	stageCommits = "refs/git-filterx-staging/commits"
+	stageTagFmt  = "git-filterx-staging-%d"
 	tagMarkBase  = 1 << 40
 	prunedMarker = "pruned"
 )

@@ -1,4 +1,4 @@
-// Command git-filter removes paths from every trace of a git repository.
+// Command git-filterx removes paths from every trace of a git repository.
 package main
 
 import (
@@ -10,9 +10,9 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/aaronflorey/git-filter/internal/cli"
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/telemetry"
+	"github.com/aaronflorey/git-filterx/internal/cli"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/telemetry"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -46,7 +46,7 @@ func run(ctx context.Context, args []string, env cli.Env) int {
 	if code != exit.Interrupted {
 		telemetry.New(env.Getenv("SENTRY_DSN"), buildVersion(), nil).Report(err)
 	}
-	_, _ = fmt.Fprintf(env.Stderr, "git-filter: %v\n", err)
+	_, _ = fmt.Fprintf(env.Stderr, "git-filterx: %v\n", err)
 	return code
 }
 

@@ -74,7 +74,7 @@ func Open(ctx context.Context, dir string, log *slog.Logger) (*Git, error) {
 		return nil, err
 	}
 	if !g.Version.AtLeast(MinVersion) {
-		return nil, fmt.Errorf("%w: git %s is too old, git-filter needs git %s or newer", ErrTooOld, g.Version, MinVersion)
+		return nil, fmt.Errorf("%w: git %s is too old, git-filterx needs git %s or newer", ErrTooOld, g.Version, MinVersion)
 	}
 
 	out, err = g.Run(ctx, "rev-parse", "--show-toplevel")

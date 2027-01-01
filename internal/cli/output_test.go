@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/cli"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/cli"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 type captured struct{ stdout, stderr bytes.Buffer }

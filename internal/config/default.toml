@@ -1,29 +1,29 @@
-# git-filter configuration.
+# git-filterx configuration.
 #
 # Precedence, lowest to highest: built-in defaults, this file,
-# GIT_FILTER_* environment variables, command-line flags.
+# GIT_FILTERX_* environment variables, command-line flags.
 # This file is the only file source; templates are never merged from elsewhere.
 
 # Templates activated on every invocation unless --template is given
-# (env: GIT_FILTER_DEFAULT_TEMPLATES, comma separated).
+# (env: GIT_FILTERX_DEFAULT_TEMPLATES, comma separated).
 default_templates = []
 
-# Move the origin remote back after a run (env: GIT_FILTER_RESTORE_ORIGIN).
+# Move the origin remote back after a run (env: GIT_FILTERX_RESTORE_ORIGIN).
 restore_origin = false
 
 # Where backups are stored; empty selects the built-in location
-# (env: GIT_FILTER_BACKUP_DIR).
+# (env: GIT_FILTERX_BACKUP_DIR).
 backup_dir = ""
 
 # Directory names skipped when backing up the working tree
-# (env: GIT_FILTER_SKIP_DIRS, comma separated).
+# (env: GIT_FILTERX_SKIP_DIRS, comma separated).
 skip_dirs = ["node_modules", "vendor", "target", "dist", "build", ".venv"]
 
 # Co-authored-by trailers to remove from every commit message. Each entry is an
 # RE2 regex matched, unanchored, against the trailer's value ("Name <email>");
 # a trailer is removed when any entry matches. Example:
 #   strip_coauthors = ['(?i)noreply@anthropic\.com', '(?i)\bcopilot\b']
-# (env: GIT_FILTER_STRIP_COAUTHORS, comma separated).
+# (env: GIT_FILTERX_STRIP_COAUTHORS, comma separated).
 strip_coauthors = []
 
 # Author and committer identities to rewrite on every `run`. Each entry's
@@ -39,11 +39,11 @@ strip_coauthors = []
 #   replace = '@new.example.com>'
 replace_authors = []
 
-# Paths `git filter find` treats as expected. Each entry is an RE2 regex
+# Paths `git filterx find` treats as expected. Each entry is an RE2 regex
 # matched, unanchored, against the repository-relative forward-slash path;
 # find lists every path in history no entry matches, plus every path any
 # template matches, whatever this list says
-# (env: GIT_FILTER_FIND_ALLOW, comma separated).
+# (env: GIT_FILTERX_FIND_ALLOW, comma separated).
 find_allow = [
   # Source code
   '(?i)\.(go|rs|c|h|cc|cpp|cxx|hpp|hh|hxx|m|mm|swift|kt|kts|java|scala|sc|groovy|clj|cljs|cljc|edn|ex|exs|erl|hrl|hs|ml|mli|fs|fsi|fsx|cs|vb|py|pyi|rb|rake|php|pl|pm|lua|r|jl|dart|zig|nim|v|sv|vhd|vhdl|js|mjs|cjs|jsx|ts|mts|cts|tsx|vue|svelte|astro|elm|sh|bash|zsh|fish|ps1|psm1|bat|cmd|sql|graphql|gql|proto|thrift|tf|hcl|nix|cmake|gradle|asm|s|tmpl|tpl|j2|erb|ejs|hbs|mustache)$',

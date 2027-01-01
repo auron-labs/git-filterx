@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 func keepRepo(t *testing.T) *testkit.Repo {
@@ -59,7 +59,7 @@ func TestKeepLeavesFilesIdenticalAndIgnored(t *testing.T) {
 		t.Errorf("status not clean:\n%s", out)
 	}
 	ex := excludeFile(r)
-	if !strings.HasPrefix(ex, "# mine\n*.swp\n") || !strings.Contains(ex, "# BEGIN git-filter") {
+	if !strings.HasPrefix(ex, "# mine\n*.swp\n") || !strings.Contains(ex, "# BEGIN git-filterx") {
 		t.Errorf("exclude file lost user lines or lacks the block:\n%s", ex)
 	}
 	if _, err := r.TryGit("cat-file", "-e", "main~1:.env"); err == nil {

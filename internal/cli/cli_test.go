@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/cli"
+	"github.com/aaronflorey/git-filterx/internal/cli"
 )
 
 func execute(t *testing.T, env map[string]string, args ...string) (stdout string, err error) {
@@ -32,7 +32,7 @@ func TestHelpVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{filepath.Join(xdg, "git-filter", "config.toml"), "environment variables", "command-line flags", "config file", "Exclusion always wins"} {
+	for _, want := range []string{filepath.Join(xdg, "git-filterx", "config.toml"), "environment variables", "command-line flags", "config file", "Exclusion always wins"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help missing %q", want)
 		}
@@ -59,7 +59,7 @@ func TestNoTemplateActive(t *testing.T) {
 func TestConfigInit(t *testing.T) {
 	xdg := t.TempDir()
 	env := map[string]string{"XDG_CONFIG_HOME": xdg}
-	want := filepath.Join(xdg, "git-filter", "config.toml")
+	want := filepath.Join(xdg, "git-filterx", "config.toml")
 
 	out, err := execute(t, env, "config", "init")
 	if err != nil || strings.TrimSpace(out) != want {

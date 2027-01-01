@@ -3,7 +3,7 @@ package conventional_test
 import (
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/conventional"
+	"github.com/aaronflorey/git-filterx/internal/conventional"
 )
 
 // Each case pins one heuristic from the command's contract. want is the full

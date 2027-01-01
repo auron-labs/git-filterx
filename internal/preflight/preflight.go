@@ -1,4 +1,4 @@
-// Package preflight decides whether a repository is in a state git-filter can
+// Package preflight decides whether a repository is in a state git-filterx can
 // rewrite safely. It only reads the repository.
 package preflight
 
@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/git"
 )
 
 // Condition is one reason the run must refuse. Message says what is wrong and
@@ -59,7 +59,7 @@ func Check(ctx context.Context, g *git.Git, opts Options) ([]Condition, error) {
 	if m, err := ReadMarker(gitDir); err != nil {
 		return nil, err
 	} else if m != "" {
-		out = append(out, Condition{Message: "an earlier run did not finish; put the repository back with `git filter restore` before running again"})
+		out = append(out, Condition{Message: "an earlier run did not finish; put the repository back with `git filterx restore` before running again"})
 	}
 
 	status, err := g.Run(ctx, "status", "--porcelain=v1", "-z", "--untracked-files=no")

@@ -9,12 +9,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/git"
 )
 
 const (
-	excludeBegin = "# BEGIN git-filter kept files (managed by git-filter, do not edit)"
-	excludeEnd   = "# END git-filter kept files"
+	excludeBegin = "# BEGIN git-filterx kept files (managed by git-filterx, do not edit)"
+	excludeEnd   = "# END git-filterx kept files"
 )
 
 // KeptFiles filters the selected tracked files down to those present in the
@@ -91,7 +91,7 @@ func WriteExclude(ctx context.Context, g *git.Git, entries []string) error {
 			}
 		}
 		if in {
-			return fmt.Errorf("%s has a git-filter block with no end marker", path)
+			return fmt.Errorf("%s has a git-filterx block with no end marker", path)
 		}
 	}
 	merged := make([]string, 0, len(set))

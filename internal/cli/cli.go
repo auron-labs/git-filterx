@@ -1,4 +1,4 @@
-// Package cli defines the git-filter command tree. Handlers are thin: they
+// Package cli defines the git-filterx command tree. Handlers are thin: they
 // parse arguments, load configuration and delegate.
 package cli
 
@@ -11,12 +11,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filter/internal/config"
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/preflight"
-	"github.com/aaronflorey/git-filter/internal/rewrite"
-	"github.com/aaronflorey/git-filter/internal/selection"
+	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/preflight"
+	"github.com/aaronflorey/git-filterx/internal/rewrite"
+	"github.com/aaronflorey/git-filterx/internal/selection"
 )
 
 // Env carries everything a command reads from the process, so handlers can be
@@ -51,22 +51,22 @@ type app struct {
 	version    string
 }
 
-const rootLong = `git-filter removes every trace of a configured set of paths from a git
+const rootLong = `git-filterx removes every trace of a configured set of paths from a git
 repository's history, in place, after taking a verified backup.
 
-It can be invoked as "git-filter" or "git filter".
+It can be invoked as "git-filterx" or "git filterx".
 
 Configuration
   Config file: %s
-  The file is TOML. "git-filter config init" writes a starter file. When no
+  The file is TOML. "git-filterx config init" writes a starter file. When no
   file exists, the built-in templates are available but none is active.
 
   Settings are resolved in this order, lowest to highest precedence:
     1. built-in defaults
     2. the config file
-    3. environment variables (GIT_FILTER_DEFAULT_TEMPLATES, GIT_FILTER_RESTORE_ORIGIN,
-       GIT_FILTER_BACKUP_DIR, GIT_FILTER_SKIP_DIRS,
-       GIT_FILTER_STRIP_COAUTHORS, GIT_FILTER_FIND_ALLOW; GIT_FILTER_CONFIG selects the file)
+    3. environment variables (GIT_FILTERX_DEFAULT_TEMPLATES, GIT_FILTERX_RESTORE_ORIGIN,
+       GIT_FILTERX_BACKUP_DIR, GIT_FILTERX_SKIP_DIRS,
+       GIT_FILTERX_STRIP_COAUTHORS, GIT_FILTERX_FIND_ALLOW; GIT_FILTERX_CONFIG selects the file)
     4. command-line flags
   --template replaces the configured default templates for that invocation.
 
@@ -79,13 +79,13 @@ Selection
 func NewRoot(env Env, version string) *cobra.Command {
 	a := &app{env: env, version: version}
 
-	configHint := "~/.config/git-filter/config.toml"
+	configHint := "~/.config/git-filterx/config.toml"
 	if path, _, err := config.ResolvePath("", env.Getenv); err == nil {
 		configHint = path
 	}
 
 	root := &cobra.Command{
-		Use:           "git-filter",
+		Use:           "git-filterx",
 		Short:         "Remove paths from every trace of a git repository's history",
 		Long:          fmt.Sprintf(rootLong, configHint),
 		Version:       version,

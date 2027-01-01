@@ -1,4 +1,4 @@
-// Package config loads, merges and validates the git-filter configuration.
+// Package config loads, merges and validates the git-filterx configuration.
 package config
 
 import (
@@ -16,7 +16,7 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/aaronflorey/git-filter/internal/selection"
+	"github.com/aaronflorey/git-filterx/internal/selection"
 )
 
 // Default is the embedded configuration used when no config file exists.
@@ -26,7 +26,7 @@ var Default []byte
 
 const (
 	// EnvPrefix prefixes every environment variable that overrides a setting.
-	EnvPrefix = "GIT_FILTER_"
+	EnvPrefix = "GIT_FILTERX_"
 	// EnvConfigPath names the environment variable that selects the config file.
 	EnvConfigPath = EnvPrefix + "CONFIG"
 
@@ -58,7 +58,7 @@ type Config struct {
 }
 
 // ResolvePath returns the config file location: the flag value, else the
-// GIT_FILTER_CONFIG variable, else $XDG_CONFIG_HOME or ~/.config.
+// GIT_FILTERX_CONFIG variable, else $XDG_CONFIG_HOME or ~/.config.
 // explicit reports whether the location was requested rather than defaulted.
 func ResolvePath(flagValue string, getenv func(string) string) (path string, explicit bool, err error) {
 	if flagValue != "" {
@@ -76,7 +76,7 @@ func ResolvePath(flagValue string, getenv func(string) string) (path string, exp
 		}
 		dir = filepath.Join(home, ".config")
 	}
-	return filepath.Join(dir, "git-filter", "config.toml"), false, nil
+	return filepath.Join(dir, "git-filterx", "config.toml"), false, nil
 }
 
 // Load reads the config file at path (the embedded default when it does not

@@ -21,8 +21,8 @@ func Restore(b *Backup, root string, warn func(string)) error {
 		warn = func(string) {}
 	}
 	gitDir := b.Manifest.GitDir
-	staged := gitDir + ".git-filter-new"
-	previous := gitDir + ".git-filter-old"
+	staged := gitDir + ".git-filterx-new"
+	previous := gitDir + ".git-filterx-old"
 
 	if _, err := os.Lstat(previous); err == nil {
 		return fmt.Errorf("%s is left over from an earlier restore; check it and remove it before restoring again", previous)

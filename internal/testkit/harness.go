@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/cli"
+	"github.com/aaronflorey/git-filterx/internal/cli"
 )
 
 // Result is the outcome of an in-process command run.

@@ -8,13 +8,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filter/internal/backup"
-	"github.com/aaronflorey/git-filter/internal/config"
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/preflight"
-	"github.com/aaronflorey/git-filter/internal/rewrite"
-	"github.com/aaronflorey/git-filter/internal/selection"
+	"github.com/aaronflorey/git-filterx/internal/backup"
+	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/preflight"
+	"github.com/aaronflorey/git-filterx/internal/rewrite"
+	"github.com/aaronflorey/git-filterx/internal/selection"
 )
 
 // purge is the body of `run` once preflight has passed: analyse, confirm,
@@ -71,7 +71,7 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 		return failure(err)
 	}
 
-	restore := fmt.Sprintf("`git filter restore` puts the backup at %s back", b.Path)
+	restore := fmt.Sprintf("`git filterx restore` puts the backup at %s back", b.Path)
 	done = a.step("Rewriting history")
 	res, err := rewrite.Rewrite(ctx, g, sel, rng)
 	done()
@@ -114,7 +114,7 @@ func (a *app) purge(cmd *cobra.Command, cfg *config.Config, sel *selection.Selec
 		return &exit.Error{Code: exit.VerificationFailed, Err: fmt.Errorf("verification failed, the repository was changed; %s: %w", restore, err)}
 	}
 	if err := rewrite.WriteExclude(ctx, g, exclude); err != nil {
-		return failure(fmt.Errorf("recording kept files failed; `git filter restore` puts the backup at %s back: %w", b.Path, err))
+		return failure(fmt.Errorf("recording kept files failed; `git filterx restore` puts the backup at %s back: %w", b.Path, err))
 	}
 	if cfg.RestoreOrigin {
 		if err := rewrite.RestoreOrigin(ctx, g, origin); err != nil {

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/git"
 )
 
 const (
@@ -56,7 +56,7 @@ func (b *Backup) GitPath() string { return filepath.Join(b.Path, gitSub) }
 func (b *Backup) WorkPath() string { return filepath.Join(b.Path, workSub) }
 
 // DefaultDir is the backup location used when none is configured: a
-// git-filter directory under the user's state directory.
+// git-filterx directory under the user's state directory.
 func DefaultDir(getenv func(string) string) (string, error) {
 	state := getenv("XDG_STATE_HOME")
 	if state == "" {
@@ -66,7 +66,7 @@ func DefaultDir(getenv func(string) string) (string, error) {
 		}
 		state = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(state, "git-filter", "backups"), nil
+	return filepath.Join(state, "git-filterx", "backups"), nil
 }
 
 // RepoDir returns the directory holding one repository's backups. It is named

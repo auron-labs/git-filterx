@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/git"
 )
 
 // MessageChange is one commit whose message a transform rewrites: the

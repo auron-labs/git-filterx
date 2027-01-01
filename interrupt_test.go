@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // buildBinary compiles the tool. It must run before the fixture isolates HOME,
 // or the build would populate caches inside the temp tree.
 func buildBinary(t *testing.T) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "git-filter")
+	bin := filepath.Join(t.TempDir(), "git-filterx")
 	if out, err := exec.CommandContext(context.Background(), "go", "build", "-o", bin, ".").CombinedOutput(); err != nil { //nolint:gosec // test builds the binary under test
 		t.Fatalf("build: %v\n%s", err, out)
 	}
@@ -109,10 +109,10 @@ if [ "$n" -ge 2 ]; then touch "$dir/reached"; exec sleep 60; fi`,
 	for _, p := range snap.VerifyRestored(r) {
 		t.Error(p)
 	}
-	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filter-unfinished")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filterx-unfinished")); err == nil {
 		t.Error("marker left behind although nothing changed")
 	}
-	if out := r.Git("for-each-ref", "refs/git-filter-staging"); strings.TrimSpace(out) != "" {
+	if out := r.Git("for-each-ref", "refs/git-filterx-staging"); strings.TrimSpace(out) != "" {
 		t.Errorf("staging refs left behind:\n%s", out)
 	}
 }
@@ -127,10 +127,10 @@ func TestInterruptDuringFinalisationIsRestorable(t *testing.T) {
 	if code != exit.Interrupted {
 		t.Fatalf("exit %d, want %d\n%s", code, exit.Interrupted, stderr)
 	}
-	if !strings.Contains(stderr, "git filter restore") {
+	if !strings.Contains(stderr, "git filterx restore") {
 		t.Errorf("restore command not reported:\n%s", stderr)
 	}
-	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filter-unfinished")); err != nil {
+	if _, err := os.Stat(filepath.Join(r.Work, ".git", "git-filterx-unfinished")); err != nil {
 		t.Error("marker missing after an interrupted finalisation")
 	}
 

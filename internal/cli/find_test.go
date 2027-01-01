@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 func TestFindListsUnexpectedAndTemplatePaths(t *testing.T) {

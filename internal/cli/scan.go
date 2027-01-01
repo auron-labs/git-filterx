@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aaronflorey/git-filter/internal/preflight"
-	"github.com/aaronflorey/git-filter/internal/rewrite"
-	"github.com/aaronflorey/git-filter/internal/selection"
+	"github.com/aaronflorey/git-filterx/internal/preflight"
+	"github.com/aaronflorey/git-filterx/internal/rewrite"
+	"github.com/aaronflorey/git-filterx/internal/selection"
 )
 
 func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {
@@ -91,7 +91,7 @@ func writeFindReport(w io.Writer, f *selection.Finder, r *rewrite.Report) {
 		}
 		_, _ = fmt.Fprintf(w, "  %s  %s, %s  [%s]\n", p.Path, plural(p.Commits, "commit"), formatSize(p.Size), strings.Join(names, ", "))
 	}
-	_, _ = fmt.Fprintln(w, "\nPreview removing paths with `git filter scan --template <name>` or `--include <glob>`.")
+	_, _ = fmt.Fprintln(w, "\nPreview removing paths with `git filterx scan --template <name>` or `--include <glob>`.")
 }
 
 func writePreflightWarnings(w io.Writer, conds []preflight.Condition) {

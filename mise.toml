@@ -22,7 +22,7 @@ run = "go mod download"
 
 [tasks.build]
 description = "Build the CLI into bin/"
-run = "go build -o bin/git-filter ."
+run = "go build -o bin/git-filterx ."
 
 [tasks.run]
 description = "Run the CLI from source"
@@ -42,4 +42,4 @@ run = "hk fix --all"
 
 [tasks.install]
 description = "Build and install the CLI into ~/.local/bin"
-run = 'go build -o "$HOME/.local/bin/git-filter" .'
+run = 'go build -o "$HOME/.local/bin/git-filterx" .'

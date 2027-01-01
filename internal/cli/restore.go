@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filter/internal/backup"
-	"github.com/aaronflorey/git-filter/internal/config"
-	"github.com/aaronflorey/git-filter/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/backup"
+	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/aaronflorey/git-filterx/internal/exit"
 )
 
 // backupDir is the configured backup directory, or the built-in location.

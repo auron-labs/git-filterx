@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // runInjected runs the purge with the stand-in armed and returns the result.
@@ -23,11 +23,11 @@ func runInjected(t *testing.T, r *testkit.Repo, s *testkit.StandIn) testkit.Resu
 	return res
 }
 
-func marker(r *testkit.Repo) string { return filepath.Join(r.Work, ".git", "git-filter-unfinished") }
+func marker(r *testkit.Repo) string { return filepath.Join(r.Work, ".git", "git-filterx-unfinished") }
 
 func requireRestorable(t *testing.T, r *testkit.Repo, snap *testkit.Snapshot) {
 	t.Helper()
-	if res := r.Run(purgeArgs...); exit.CodeOf(res.Err) != exit.Preflight || !strings.Contains(res.Err.Error(), "git filter restore") {
+	if res := r.Run(purgeArgs...); exit.CodeOf(res.Err) != exit.Preflight || !strings.Contains(res.Err.Error(), "git filterx restore") {
 		t.Errorf("a later run: exit %d, error %v; want a refusal pointing at restore", exit.CodeOf(res.Err), res.Err)
 	}
 	if res := r.Run("restore", "--yes"); res.Err != nil {
@@ -100,7 +100,7 @@ func TestFailureInjectionSilentImportNoOpFailsVerification(t *testing.T) {
 	if code := exit.CodeOf(res.Err); code != exit.VerificationFailed {
 		t.Fatalf("exit %d (%v), want %d", code, res.Err, exit.VerificationFailed)
 	}
-	if !strings.Contains(res.Err.Error(), "git filter restore") {
+	if !strings.Contains(res.Err.Error(), "git filterx restore") {
 		t.Errorf("error does not print the restore command: %v", res.Err)
 	}
 	if _, err := os.Stat(marker(r)); err != nil {

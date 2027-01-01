@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/backup"
-	"github.com/aaronflorey/git-filter/internal/exit"
-	"github.com/aaronflorey/git-filter/internal/git"
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/backup"
+	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // confirmFixture has a clean repository and one backup, so both run and
@@ -25,7 +25,7 @@ func confirmFixture(t *testing.T) *testkit.Repo {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backup.Create(context.Background(), g, backup.Options{Dir: filepath.Join(r.State, "git-filter", "backups")}); err != nil {
+	if _, err := backup.Create(context.Background(), g, backup.Options{Dir: filepath.Join(r.State, "git-filterx", "backups")}); err != nil {
 		t.Fatal(err)
 	}
 	return r

@@ -8,20 +8,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 // propertySeeds is the number of random histories to try. CI uses the small
-// default; scheduled runs raise it with GIT_FILTER_PROPERTY_SEEDS.
+// default; scheduled runs raise it with GIT_FILTERX_PROPERTY_SEEDS.
 func propertySeeds(t *testing.T) int {
 	t.Helper()
-	v := os.Getenv("GIT_FILTER_PROPERTY_SEEDS")
+	v := os.Getenv("GIT_FILTERX_PROPERTY_SEEDS")
 	if v == "" {
 		return 8
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 1 {
-		t.Fatalf("GIT_FILTER_PROPERTY_SEEDS=%q: want a positive integer", v)
+		t.Fatalf("GIT_FILTERX_PROPERTY_SEEDS=%q: want a positive integer", v)
 	}
 	return n
 }
@@ -91,7 +91,7 @@ func TestRandomHistories(t *testing.T) {
 		t.Run(fmt.Sprintf("seed-%d", seed), func(t *testing.T) {
 			defer func() {
 				if t.Failed() {
-					t.Logf("replay with GIT_FILTER_PROPERTY_SEEDS=%d -run 'TestRandomHistories/seed-%d$' (failing seed: %d)", seed+1, seed, seed)
+					t.Logf("replay with GIT_FILTERX_PROPERTY_SEEDS=%d -run 'TestRandomHistories/seed-%d$' (failing seed: %d)", seed+1, seed, seed)
 				}
 			}()
 			rng := rand.New(rand.NewPCG(uint64(seed), 0x5eed)) //nolint:gosec // deterministic fixture generator

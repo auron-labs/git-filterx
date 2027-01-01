@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-const markerName = "git-filter-unfinished"
+const markerName = "git-filterx-unfinished"
 
 // WriteMarker records inside gitDir that a run has started and not finished.
 // info says where the backup is, so the refusal and restore can point at it.

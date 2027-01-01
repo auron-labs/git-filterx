@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filter/internal/testkit"
+	"github.com/aaronflorey/git-filterx/internal/testkit"
 )
 
 func TestRunStripsConfiguredCoauthors(t *testing.T) {
@@ -110,7 +110,7 @@ func TestRunRejectsNonIdempotentReplaceAuthors(t *testing.T) {
 	if got := strings.TrimSpace(r.Git("rev-parse", "main")); got != head {
 		t.Error("history changed despite the non-idempotent config")
 	}
-	if _, err := os.Stat(filepath.Join(r.State, "git-filter")); err == nil {
+	if _, err := os.Stat(filepath.Join(r.State, "git-filterx")); err == nil {
 		t.Error("a backup was created despite the non-idempotent config")
 	}
 }
