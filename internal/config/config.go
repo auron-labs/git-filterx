@@ -16,7 +16,7 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/aaronflorey/git-filterx/internal/selection"
+	"github.com/auron-labs/git-filterx/internal/selection"
 )
 
 // Default is the embedded configuration used when no config file exists.

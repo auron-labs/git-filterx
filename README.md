@@ -11,15 +11,15 @@ git-filterx runs on Linux and macOS (x86-64 and ARM64) and needs git 2.36 or new
 Install the latest release with [`bin`](https://github.com/aaronflorey/bin):
 
 ```sh
-bin install github.com/aaronflorey/git-filterx
+bin install github.com/auron-labs/git-filterx
 ```
 
-Or download an archive from the [releases page](https://github.com/aaronflorey/git-filterx/releases) and put `git-filterx` on your `PATH`.
+Or download an archive from the [releases page](https://github.com/auron-labs/git-filterx/releases) and put `git-filterx` on your `PATH`.
 
 To build from source with Go 1.27.4 or newer:
 
 ```sh
-go install github.com/aaronflorey/git-filterx@latest
+go install github.com/auron-labs/git-filterx@latest
 ```
 
 ## Quick start

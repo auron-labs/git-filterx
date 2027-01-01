@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/preflight"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/preflight"
 )
 
 func TestPreflightConditions(t *testing.T) {

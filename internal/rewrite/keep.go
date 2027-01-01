@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/git"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/auron-labs/git-filterx/internal/config"
 )
 
 func env(m map[string]string) func(string) string {

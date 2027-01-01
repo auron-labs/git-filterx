@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/git"
 )
 
 func openKeepRepo(t *testing.T) (*git.Git, string) {

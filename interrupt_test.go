@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 // buildBinary compiles the tool. It must run before the fixture isolates HOME,

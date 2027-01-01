@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 // rangeRepo has .env committed before boundary, changed in the commit after

@@ -11,12 +11,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filterx/internal/config"
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/git"
-	"github.com/aaronflorey/git-filterx/internal/preflight"
-	"github.com/aaronflorey/git-filterx/internal/rewrite"
-	"github.com/aaronflorey/git-filterx/internal/selection"
+	"github.com/auron-labs/git-filterx/internal/config"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/preflight"
+	"github.com/auron-labs/git-filterx/internal/rewrite"
+	"github.com/auron-labs/git-filterx/internal/selection"
 )
 
 // Env carries everything a command reads from the process, so handlers can be

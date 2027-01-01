@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aaronflorey/git-filterx/internal/git"
-	"github.com/aaronflorey/git-filterx/internal/selection"
+	"github.com/auron-labs/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/selection"
 )
 
 // Verify proves a finished purge: an analysis over all refs, within rng,

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/aaronflorey/git-filterx/internal/git"
-	"github.com/aaronflorey/git-filterx/internal/selection"
+	"github.com/auron-labs/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/selection"
 )
 
 const (

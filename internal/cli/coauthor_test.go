@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 func TestRunStripsConfiguredCoauthors(t *testing.T) {

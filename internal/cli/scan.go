@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aaronflorey/git-filterx/internal/preflight"
-	"github.com/aaronflorey/git-filterx/internal/rewrite"
-	"github.com/aaronflorey/git-filterx/internal/selection"
+	"github.com/auron-labs/git-filterx/internal/preflight"
+	"github.com/auron-labs/git-filterx/internal/rewrite"
+	"github.com/auron-labs/git-filterx/internal/selection"
 )
 
 func writeScanReport(w io.Writer, sel *selection.Selector, r *rewrite.Report) {

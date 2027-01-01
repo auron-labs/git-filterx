@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/config"
+	"github.com/auron-labs/git-filterx/internal/config"
 )
 
 func TestSelectionPrecedence(t *testing.T) {

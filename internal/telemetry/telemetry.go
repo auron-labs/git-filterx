@@ -10,7 +10,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 
-	"github.com/aaronflorey/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/exit"
 )
 
 const flushTimeout = 2 * time.Second

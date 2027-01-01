@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/backup"
-	"github.com/aaronflorey/git-filterx/internal/git"
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/backup"
+	"github.com/auron-labs/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 var skipDirs = []string{"node_modules", "vendor", "build"}

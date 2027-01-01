@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 // runInjected runs the purge with the stand-in armed and returns the result.

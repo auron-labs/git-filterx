@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/testkit"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/testkit"
 )
 
 var purgeArgs = []string{"run", "--yes", "--include", "**/.env", "--include", "**/*.pem"}

@@ -10,9 +10,9 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/aaronflorey/git-filterx/internal/cli"
-	"github.com/aaronflorey/git-filterx/internal/exit"
-	"github.com/aaronflorey/git-filterx/internal/telemetry"
+	"github.com/auron-labs/git-filterx/internal/cli"
+	"github.com/auron-labs/git-filterx/internal/exit"
+	"github.com/auron-labs/git-filterx/internal/telemetry"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".

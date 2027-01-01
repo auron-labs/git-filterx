@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aaronflorey/git-filterx/internal/cli"
+	"github.com/auron-labs/git-filterx/internal/cli"
 )
 
 func execute(t *testing.T, env map[string]string, args ...string) (stdout string, err error) {

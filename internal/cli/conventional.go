@@ -8,12 +8,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aaronflorey/git-filterx/internal/backup"
-	"github.com/aaronflorey/git-filterx/internal/config"
-	"github.com/aaronflorey/git-filterx/internal/conventional"
-	"github.com/aaronflorey/git-filterx/internal/git"
-	"github.com/aaronflorey/git-filterx/internal/preflight"
-	"github.com/aaronflorey/git-filterx/internal/rewrite"
+	"github.com/auron-labs/git-filterx/internal/backup"
+	"github.com/auron-labs/git-filterx/internal/config"
+	"github.com/auron-labs/git-filterx/internal/conventional"
+	"github.com/auron-labs/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/preflight"
+	"github.com/auron-labs/git-filterx/internal/rewrite"
 )
 
 func (a *app) conventionalCmd() *cobra.Command {

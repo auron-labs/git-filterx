@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aaronflorey/git-filterx/internal/git"
+	"github.com/auron-labs/git-filterx/internal/git"
 )
 
 // Condition is one reason the run must refuse. Message says what is wrong and
