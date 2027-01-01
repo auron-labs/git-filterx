@@ -2,6 +2,72 @@
 
 Removes every trace of a configured set of paths from a git repository, in place, with a verified backup taken first. Invoke as `git-filter` or `git filter`.
 
+Use it to purge committed secrets, build output or other unwanted files from history, and to clean up commit messages and author identities.
+
+## Install
+
+git-filter runs on Linux and macOS (x86-64 and ARM64) and needs git 2.36 or newer.
+
+Install the latest release with [`bin`](https://github.com/aaronflorey/bin):
+
+```sh
+bin install github.com/aaronflorey/git-filter
+```
+
+Or download an archive from the [releases page](https://github.com/aaronflorey/git-filter/releases) and put `git-filter` on your `PATH`.
+
+To build from source with Go 1.27.4 or newer:
+
+```sh
+go install github.com/aaronflorey/git-filter@latest
+```
+
+## Quick start
+
+To remove committed `.env` files, preview first. Run this inside the repository:
+
+```sh
+git filter scan --template dotenv
+```
+
+```text
+Selected paths (1):
+  .env  1 commit, 10 B  [template dotenv]
+
+Refs that would change (1):
+  refs/heads/main
+```
+
+Then rewrite the history. This deletes the selected files from the working tree too (`--keep` leaves them there), discards all reflogs and removes the `origin` remote unless you pass `--restore-origin`:
+
+```sh
+git filter run --template dotenv
+```
+
+`run` asks for confirmation, backs up the repository, rewrites it and verifies the result. Afterwards:
+
+1. Re-add the remote if needed, then force-push every branch and tag.
+2. Re-clone every other copy. Fetching from a copy that still has the old history brings the files back.
+3. Rotate any leaked credentials.
+4. Delete the backup once you no longer need it. It still contains the removed files.
+
+To undo the run instead, use `git filter restore`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `scan` | Preview what `run` would change |
+| `run` | Back up, rewrite history and verify |
+| `find` | List paths in history that may be unwanted |
+| `conventional` | Rewrite commit messages as [conventional commits](#conventional-commit-messages) |
+| `restore` | Put a backup back; `--list` shows the available backups |
+| `config init` | Write a starter config file |
+
+Select paths for `scan` and `run` with `--template <name>` or `--include <glob>`, and protect paths with `--exclude <glob>`. The built-in templates are `credentials`, `dependencies`, `dotenv`, `editor-dirs`, `os-metadata` and `private-keys`. Run `git filter <command> -h` for every flag (`git filter <command> --help` makes git look for a man page).
+
+`run` and `conventional` need `--yes` when there is no terminal to confirm on. Backups are stored in `$XDG_STATE_HOME/git-filter/backups` (default `~/.local/state`); change this with `--backup-dir` or the `backup_dir` setting.
+
 ## Configuration
 
 Config file: `$XDG_CONFIG_HOME/git-filter/config.toml` (default `~/.config`). `git filter config init` writes a starter file; `--config` or `GIT_FILTER_CONFIG` selects another.
@@ -48,6 +114,36 @@ Otherwise the earliest keyword after the prefix decides the type, then any keywo
 
 `git filter completion <bash|zsh|fish|powershell>` prints a completion script covering flags and template names.
 
-## Requirements
+## Exit codes
 
-git is the only runtime dependency. The minimum supported version is git 2.36; Linux and macOS are supported. CI runs `go vet` and `go test -race` on both platforms against the minimum and the latest git release.
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Operation failed |
+| 2 | Usage or configuration error |
+| 3 | Refused before changing anything |
+| 4 | Verification failed; the repository was changed |
+| 130 | Interrupted |
+
+## Error reporting
+
+Nothing is reported unless `SENTRY_DSN` is set. When it is, operation and verification failures are sent to that Sentry-compatible server as error types and code locations, without error messages, so paths and remote URLs are not included.
+
+## Development
+
+Install [mise](https://mise.jdx.dev/), then:
+
+```sh
+mise trust && mise install
+mise run setup    # download modules and install Git hooks
+mise run test
+mise run check    # lint and format checks; `mise run fix` applies fixes
+mise run build    # bin/git-filter
+mise run install  # into ~/.local/bin
+```
+
+CI runs the lint checks, and `go vet` and `go test -race` on Linux and macOS against the minimum and the latest git release. Releases are cut from [conventional commits](https://www.conventionalcommits.org): merging the release pull request publishes the binaries.
+
+## License
+
+[MIT](LICENSE)

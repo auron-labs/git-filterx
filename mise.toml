@@ -11,7 +11,35 @@ zizmor = "1.33.1"
 [env]
 BETTERLEAKS_CONFIG = "{{ config_root }}/.betterleaks.toml"
 
+[tasks.setup]
+description = "Install dependencies and Git hooks"
+depends = ["deps"]
+run = "hk install --mise"
+
+[tasks.deps]
+description = "Download Go modules"
+run = "go mod download"
+
 [tasks.build]
-run = [
-	
-]
+description = "Build the CLI into bin/"
+run = "go build -o bin/git-filter ."
+
+[tasks.run]
+description = "Run the CLI from source"
+run = "go run ."
+
+[tasks.test]
+description = "Run the test suite"
+run = "go test ./..."
+
+[tasks.check]
+description = "Run every lint and format check"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Apply automatic lint and format fixes"
+run = "hk fix --all"
+
+[tasks.install]
+description = "Build and install the CLI into ~/.local/bin"
+run = 'go build -o "$HOME/.local/bin/git-filter" .'

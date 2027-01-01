@@ -1,4 +1,5 @@
 amends "hk:/Config.pkl"
+
 import "hk:/Builtins.pkl"
 
 local linters = new Mapping<String, Step> {
@@ -25,6 +26,30 @@ local linters = new Mapping<String, Step> {
 }
 
 hooks {
+  ["post-commit"] {
+    steps {
+      ["autobuild"] {
+        check = "if command -v autobuild >/dev/null; then autobuild notify || true; fi"
+      }
+    }
+  }
+
+  ["post-merge"] {
+    steps {
+      ["autobuild"] {
+        check = "if command -v autobuild >/dev/null; then autobuild notify || true; fi"
+      }
+    }
+  }
+
+  ["post-checkout"] {
+    steps {
+      ["autobuild"] {
+        check = "if command -v autobuild >/dev/null; then autobuild notify || true; fi"
+      }
+    }
+  }
+
   ["pre-commit"] {
     fix = true
     stash = "git"

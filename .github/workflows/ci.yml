@@ -12,6 +12,17 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+
+      - run: mise run check
+
   test:
     name: ${{ matrix.os }} / git ${{ matrix.git }}
     runs-on: ${{ matrix.os }}
@@ -23,9 +34,11 @@ jobs:
     env:
       GIT_FILTER_PROPERTY_SEEDS: ${{ github.event_name == 'schedule' && '200' || '8' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -42,19 +55,21 @@ jobs:
 
       - name: Cache git build
         id: gitcache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/git-install
           key: git-${{ runner.os }}-${{ runner.arch }}-${{ steps.gitver.outputs.tag }}
 
       - name: Build git
         if: steps.gitcache.outputs.cache-hit != 'true'
+        env:
+          GIT_TAG: ${{ steps.gitver.outputs.tag }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get update
             sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev gettext
           fi
-          git clone --depth 1 --branch "${{ steps.gitver.outputs.tag }}" https://github.com/git/git.git "$RUNNER_TEMP/git-src"
+          git clone --depth 1 --branch "$GIT_TAG" https://github.com/git/git.git "$RUNNER_TEMP/git-src"
           cd "$RUNNER_TEMP/git-src"
           make -j4 prefix="$HOME/git-install" NO_TCLTK=1 NO_GETTEXT=1 NO_EXPAT=1 NO_PERL=1 NO_PYTHON=1 install
 

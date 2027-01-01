@@ -64,7 +64,7 @@ find_allow = [
 [templates]
 dotenv = ['(^|/)\.env(\..+)?$']
 private-keys = [
-  '(^|/)id_(rsa|dsa|ecdsa|ed25519)$',
+  "(^|/)id_(rsa|dsa|ecdsa|ed25519)$",
   '\.(pem|key|p12|pfx|jks)$',
 ]
 credentials = [
